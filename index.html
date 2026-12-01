@@ -82,9 +82,17 @@ function pinCasa() {
 var icCaminhao = L.divIcon({className: '', iconSize: [44, 44], iconAnchor: [22, 22],
   html: '<div class="caminhao"><div class="anel"></div><div class="corpo"><svg width="24" height="24" viewBox="0 0 24 24" fill="#fff">' +
         '<path d="M2 5h12v10H2zM14 8h4.5L22 11.5V15h-8z"/><circle cx="6" cy="17" r="2.2"/><circle cx="17.5" cy="17" r="2.2"/></svg></div></div>'});
-var icLoja = L.divIcon({className: '', iconSize: [34, 34], iconAnchor: [17, 17],
-  html: '<div style="width:34px;height:34px;border-radius:10px;background:#1F2430;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center">' +
-        '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M4 10h16v10H4zM2 4h20l-1.5 6h-17z"/></svg></div>'});
+// Luiz, 01/12 noite: icone da LOJA - selo branco com a loja em vermelho e o nome (o quadrado preto ficou estranho)
+var icLoja = L.divIcon({className: '', iconSize: [170, 46], iconAnchor: [85, 46], popupAnchor: [0, -44],
+  html: '<div style="display:flex;flex-direction:column;align-items:center">' +
+        '<div style="display:flex;align-items:center;gap:7px;background:#fff;border-radius:999px;padding:3px 12px 3px 3px;' +
+        'box-shadow:0 2px 8px rgba(0,0,0,.3);border:1.5px solid #C8102E;white-space:nowrap;' +
+        'font:800 12px Segoe UI,Arial,sans-serif;color:#C8102E">' +
+        '<span style="width:28px;height:28px;border-radius:50%;background:#C8102E;display:flex;align-items:center;justify-content:center">' +
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M3 3h18l1.2 5.2a3 3 0 0 1-5.2 2.3 3 3 0 0 1-5 0 3 3 0 0 1-5 0A3 3 0 0 1 1.8 8.2z"/>' +
+        '<path d="M4 12.6V21h6v-5h4v5h6v-8.4a4.8 4.8 0 0 1-4-.6 4.9 4.9 0 0 1-4 .9 4.9 4.9 0 0 1-4-.9 4.8 4.8 0 0 1-4 .6z"/></svg></span>' +
+        'Comercial Barbosa</div>' +
+        '<div style="width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:8px solid #C8102E"></div></div>'});
 
 function cliente(d) {
   camadas.clearLayers();
