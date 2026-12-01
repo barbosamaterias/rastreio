@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comercial Barbosa - Acompanhe sua entrega</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root { --vermelho:#C8102E; --verde:#12865A; --texto:#1F2430; --cinza:#6B7280; --linha:#E5E7EB; --fundo:#F4F5F7; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color:var(--texto); background:var(--fundo); }
+  header { background:#fff; border-bottom:3px solid var(--vermelho); padding:10px 16px; display:flex; align-items:center; gap:12px; }
+  .marca { font-weight:800; color:var(--vermelho); font-size:16px; line-height:1.1; }
+  .marca small { display:block; font-weight:600; color:var(--cinza); font-size:10px; letter-spacing:1.5px; }
+  .esp { flex:1; }
+  #sub { font-weight:700; font-size:14px; color:var(--texto); }
+  .tudo { max-width:720px; margin:0 auto; }
+  #mapa { height:46vh; min-height:280px; }
+  .card { background:#fff; margin:12px; padding:16px; border-radius:14px; box-shadow:0 1px 3px rgba(16,24,40,.08); }
+  .ola { color:var(--cinza); font-size:14px; }
+  .grande { font-size:22px; font-weight:800; line-height:1.25; margin-top:2px; }
+  .grande.ok { color:var(--verde); }
+  .prev { margin-top:8px; font-size:15px; }
+  .prev b { font-size:17px; }
+  .fila { margin-top:12px; background:#FDE7EA; color:var(--vermelho); border-radius:10px; padding:10px 12px; font-weight:700; font-size:15px; }
+  .fila.ok { background:#E7F6EE; color:var(--verde); }
+  .cinza { color:var(--cinza); font-size:13px; margin-top:8px; }
+  .passos { display:flex; margin-top:16px; }
+  .p { flex:1; text-align:center; position:relative; font-size:12px; color:var(--cinza); }
+  .p::before { content:""; position:absolute; top:13px; left:-50%; width:100%; height:3px; background:var(--linha); z-index:0; }
+  .p:first-child::before { display:none; }
+  .p .b { width:28px; height:28px; border-radius:50%; margin:0 auto 6px; background:#fff; border:3px solid var(--linha);
+          position:relative; z-index:1; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800; color:#fff; }
+  .p.feito { color:var(--texto); font-weight:600; }
+  .p.feito .b { background:var(--verde); border-color:var(--verde); }
+  .p.feito::before { background:var(--verde); }
+  .p.agora { color:var(--vermelho); font-weight:700; }
+  .p.agora .b { background:var(--vermelho); border-color:var(--vermelho); box-shadow:0 0 0 5px #FDE7EA; }
+  .p.agora::before { background:var(--verde); }
+  .rotulo { background:#fff; border:none; border-radius:8px; box-shadow:0 1px 4px rgba(0,0,0,.25); font-weight:700; font-size:12px; padding:2px 7px; }
+  .rotulo::before { display:none; }
+  .caminhao { position:relative; }
+  .caminhao .anel { position:absolute; left:-10px; top:-10px; width:64px; height:64px; border-radius:50%; background:rgba(200,16,46,.18); animation:anel 2s infinite; }
+  @keyframes anel { 0% { transform:scale(.5); opacity:1; } 100% { transform:scale(1.25); opacity:0; } }
+  .caminhao .corpo { position:relative; width:44px; height:44px; border-radius:50%; background:var(--vermelho); border:3px solid #fff;
+                     box-shadow:0 2px 6px rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; }
+  footer { text-align:center; color:var(--cinza); font-size:12px; padding:4px 16px 20px; }
+</style>
+</head>
+<body>
+<header><div class="marca">COMERCIAL BARBOSA<small>CASA &amp; CONSTRUÇÃO</small></div><div class="esp"></div><div id="sub">Acompanhe sua entrega</div></header>
+<div class="tudo">
+  <div id="mapa"></div>
+  <div class="card" id="info">Carregando…</div>
+  <footer>Dúvidas sobre a entrega? Fale com o seu vendedor.</footer>
+</div>
+<script>
+// Pagina do CLIENTE (Comercial Barbosa): le os dados da entrega pelo codigo do link (?t=...). O cliente so ve a entrega dele.
+var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIMMUMgVPXfPpQd_RYVJ8ig-BKM8I3RWjIa5lWVI/exec';
+var TOKEN = new URLSearchParams(location.search).get('t') || '';
+var mapa = L.map('mapa').setView([-21.788, -46.561], 13);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(mapa);
+var camadas = L.layerGroup().addTo(mapa), primeira = true;
+function hora(iso) { if (!iso) return ''; var d = new Date(iso); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+function ajustar(pts) { if (primeira && pts.length) { if (pts.length === 1) mapa.setView(pts[0], 15); else mapa.fitBounds(L.latLngBounds(pts).pad(0.3)); primeira = false; } }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function distKm(a, b) {
+  var r = Math.PI / 180, la = a.lat * r, lb = b.lat * r;
+  var h = Math.pow(Math.sin((lb - la) / 2), 2) + Math.cos(la) * Math.cos(lb) * Math.pow(Math.sin((b.lng - a.lng) * r / 2), 2);
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
+}
+function pinCasa() {
+  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="42" height="55" viewBox="0 0 40 52">' +
+    '<path d="M20 51C20 51 38 31.5 38 19A18 18 0 1 0 2 19C2 31.5 20 51 20 51Z" fill="#C8102E" stroke="#fff" stroke-width="2.5"/>' +
+    '<circle cx="20" cy="19" r="11" fill="#fff"/><path d="M13 20l7-6 7 6v6h-5v-4h-4v4h-5z" fill="#C8102E"/></svg>';
+  return L.divIcon({html: svg, className: '', iconSize: [42, 55], iconAnchor: [21, 54], popupAnchor: [0, -48]});
+}
+var icCaminhao = L.divIcon({className: '', iconSize: [44, 44], iconAnchor: [22, 22],
+  html: '<div class="caminhao"><div class="anel"></div><div class="corpo"><svg width="24" height="24" viewBox="0 0 24 24" fill="#fff">' +
+        '<path d="M2 5h12v10H2zM14 8h4.5L22 11.5V15h-8z"/><circle cx="6" cy="17" r="2.2"/><circle cx="17.5" cy="17" r="2.2"/></svg></div></div>'});
+var icLoja = L.divIcon({className: '', iconSize: [34, 34], iconAnchor: [17, 17],
+  html: '<div style="width:34px;height:34px;border-radius:10px;background:#1F2430;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center">' +
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M4 10h16v10H4zM2 4h20l-1.5 6h-17z"/></svg></div>'});
+
+function cliente(d) {
+  camadas.clearLayers();
+  var el = document.getElementById('info');
+  if (!d || !d.ok) { el.innerHTML = '<div class="grande">' + esc((d && d.erro) || 'Link não encontrado.') + '</div>'; return; }
+  document.getElementById('sub').textContent = 'Pedido ' + d.pedido;
+  var pts = [], casa = d.destino;
+  if (casa) { L.marker([casa.lat, casa.lng], {icon: pinCasa(), zIndexOffset: 600}).addTo(camadas).bindPopup('Pedido ' + esc(d.pedido)); pts.push([casa.lat, casa.lng]); }
+  var entregue = d.status === 'entregue', km = (d.caminhao && casa) ? distKm(d.caminhao, casa) : null;
+  var chegou = !entregue && (d.chegou_em || (km !== null && km < 0.1)), chegando = !entregue && !chegou && km !== null && km < 0.5;
+  var etapa = entregue ? 4 : (chegou || chegando || d.entregas_antes === 0) ? 3 : d.status === 'preparando' ? 1 : 2;
+  if (!entregue) {
+    if (d.caminhao && d.status !== 'preparando') {
+      L.marker([d.caminhao.lat, d.caminhao.lng], {icon: icCaminhao, zIndexOffset: 1000}).addTo(camadas)
+        .bindTooltip('Caminhão · ' + hora(d.caminhao.em), {direction: 'top', offset: [0, -20], className: 'rotulo'});
+      pts.push([d.caminhao.lat, d.caminhao.lng]);
+      if (casa) L.polyline([[d.caminhao.lat, d.caminhao.lng], [casa.lat, casa.lng]], {color: '#C8102E', weight: 4, opacity: .7, dashArray: '2 9'}).addTo(camadas);
+    } else if (d.loja) { L.marker([d.loja.lat, d.loja.lng], {icon: icLoja}).addTo(camadas); pts.push([d.loja.lat, d.loja.lng]); }
+  }
+  var titulo, fila = '', clsFila = '';
+  if (entregue) { titulo = '✔ Pedido entregue'; }
+  else if (chegou) { titulo = 'O caminhão chegou no seu endereço!'; fila = 'O motorista está aí'; clsFila = ' ok'; }
+  else if (d.status === 'preparando') { titulo = 'Seu pedido está separado e sai em breve'; }
+  else if (chegando) { titulo = 'O caminhão está chegando!'; fila = 'Você é a próxima entrega'; clsFila = ' ok'; }
+  else {
+    titulo = 'Seu pedido saiu para entrega';
+    var n = d.entregas_antes || 0;
+    fila = n === 0 ? 'Você é a próxima entrega!' : 'O motorista tem mais ' + n + ' entrega' + (n > 1 ? 's' : '') + ' antes da sua e já vai chegar na sua';
+    clsFila = n === 0 ? ' ok' : '';
+  }
+  var nomes = ['Separado', 'Saiu para entrega', 'Chegando', 'Entregue'], passos = '';
+  nomes.forEach(function (t, i) {
+    var c = (i + 1 < etapa || (entregue && i === 3)) ? 'feito' : (i + 1 === etapa ? 'agora' : '');
+    passos += '<div class="p ' + c + '"><div class="b">' + (c === 'feito' ? '✓' : '') + '</div>' + t + '</div>';
+  });
+  el.innerHTML = '<div class="ola">Olá, ' + esc(d.cliente || '') + '!</div>' +
+    '<div class="grande' + (entregue ? ' ok' : '') + '">' + titulo + '</div>' +
+    (entregue ? '<div class="prev">Entregue às <b>' + hora(d.entregue_em) + '</b>. Obrigado pela preferência!</div>'
+              : '<div class="prev">Previsão de chegada: <b>' + esc(d.de) + ' às ' + esc(d.ate) + '</b></div>') +
+    (fila ? '<div class="fila' + clsFila + '">' + fila + '</div>' : '') +
+    '<div class="passos">' + passos + '</div>' +
+    (!entregue && d.caminhao && d.status !== 'preparando' ? '<div class="cinza">Posição do caminhão às ' + hora(d.caminhao.em) +
+      (km !== null && km >= 0.5 ? ' · a ' + km.toFixed(1).replace('.', ',') + ' km de você' : '') + '</div>' : '');
+  ajustar(pts);
+}
+
+function atualizar() {
+  if (!TOKEN) { cliente({ok: false, erro: 'Link incompleto. Abra o link que você recebeu da Comercial Barbosa.'}); return; }
+  fetch(API + '?api=cliente&t=' + encodeURIComponent(TOKEN) + '&_=' + Date.now())
+    .then(function (r) { return r.json(); }).then(cliente)
+    .catch(function () { document.getElementById('info').innerHTML = '<div class="cinza">Sem conexão agora. Tentando de novo…</div>'; });
+}
+atualizar();
+setInterval(atualizar, 20000);
+</script>
+</body>
+</html>
