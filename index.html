@@ -94,8 +94,26 @@ var icLoja = L.divIcon({className: '', iconSize: [170, 46], iconAnchor: [85, 46]
         'Comercial Barbosa</div>' +
         '<div style="width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:8px solid #C8102E"></div></div>'});
 
+var mCam = null;
+function moverCaminhao(p) {
+  var novo = L.latLng(p.lat, p.lng);
+  if (!mCam) {
+    mCam = L.marker(novo, {icon: icCaminhao, zIndexOffset: 1000})
+      .bindTooltip('', {direction: 'top', offset: [0, -20], className: 'rotulo'}).addTo(mapa);
+  } else {
+    var de = mCam.getLatLng(), t0 = performance.now();
+    (function passo(t) {
+      var f = Math.min(1, (t - t0) / 3000);
+      mCam.setLatLng([de.lat + (novo.lat - de.lat) * f, de.lng + (novo.lng - de.lng) * f]);
+      if (f < 1) requestAnimationFrame(passo);
+    })(t0);
+  }
+  mCam.setTooltipContent('Caminhão · ' + hora(p.em));
+}
+
 function cliente(d) {
   camadas.clearLayers();
+  if (mCam && (!d || !d.ok || d.status === 'entregue' || !d.caminhao)) { mapa.removeLayer(mCam); mCam = null; }
   var el = document.getElementById('info');
   if (!d || !d.ok) { el.innerHTML = '<div class="grande">' + esc((d && d.erro) || 'Link não encontrado.') + '</div>'; return; }
   var pts = [], casa = d.destino;
@@ -105,8 +123,7 @@ function cliente(d) {
   var etapa = entregue ? 4 : (chegou || chegando || d.entregas_antes === 0) ? 3 : d.status === 'preparando' ? 1 : 2;
   if (!entregue) {
     if (d.caminhao && d.status !== 'preparando') {
-      L.marker([d.caminhao.lat, d.caminhao.lng], {icon: icCaminhao, zIndexOffset: 1000}).addTo(camadas)
-        .bindTooltip('Caminhão · ' + hora(d.caminhao.em), {direction: 'top', offset: [0, -20], className: 'rotulo'});
+      moverCaminhao(d.caminhao);                  // 01/12 noite: o caminhao DESLIZA ate a posicao nova (tempo real)
       pts.push([d.caminhao.lat, d.caminhao.lng]);
       if (casa) L.polyline([[d.caminhao.lat, d.caminhao.lng], [casa.lat, casa.lng]], {color: '#C8102E', weight: 4, opacity: .7, dashArray: '2 9'}).addTo(camadas);
     } else if (d.loja) { L.marker([d.loja.lat, d.loja.lng], {icon: icLoja}).addTo(camadas); pts.push([d.loja.lat, d.loja.lng]); }
@@ -145,7 +162,7 @@ function atualizar() {
     .catch(function () { document.getElementById('info').innerHTML = '<div class="cinza">Sem conexão agora. Tentando de novo…</div>'; });
 }
 atualizar();
-setInterval(atualizar, 20000);
+setInterval(atualizar, 15000);
 </script>
 </body>
 </html>
