@@ -224,6 +224,14 @@ function atualizar(mostrar) {
         return (p.itens || []).some(function (i) { return so.indexOf(i.local) >= 0 && (p.separados || []).indexOf(i.local) < 0; });
       });
     }
+    // Luiz, 03/12: a Logistica escolhe PARA QUEM manda (rom[local].para). Mandado para outro separador nao aparece
+    // aqui; sem 'para' = todos do local, como antes.
+    var eu = String(S.nome || '').toUpperCase().replace(/\s+/g, ' ').trim();
+    d.pedidos = d.pedidos.filter(function (p) {
+      var k = chaveMand(p, d.locais); if (!k) return true;
+      var para = String(((p.rom || {})[k] || {}).para || '').toUpperCase().replace(/\s+/g, ' ').trim();
+      return !para || para === eu;
+    });
     var novos = d.pedidos.filter(function (p) { return mandado(p, d.locais) && !S.vistos[p.numero + '|' + mandado(p, d.locais)]; });
     S.dados = d;
     var existe = {}; d.pedidos.forEach(function (p) { existe[p.numero] = 1; });
