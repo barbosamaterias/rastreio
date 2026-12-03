@@ -129,12 +129,12 @@ function toast(t) { var d = document.createElement('div'); d.className = 'toast'
 var TESTE = /[?&#]teste/.test(location.href);
 var FICT = { ok: true, nome: 'GABRIEL GERTS', local: 'Chácara Poços', locais: ['Chácara Poços'], em: '', tipos: ['Produto em falta', 'Quantidade menor que o pedido', 'Produto avariado', 'Produto errado no pedido', 'Outros'],
   pedidos: [
-    { numero: '900101', cliente: 'Construtora Serra Alta', tipo: 'Entrega', quando: 'Hoje à tarde', endereco: 'Rua dos Ipês, 455 · Jd Quisisana', vendedor: 'Victor', prioridade: 'URGENTE', em_carga: false, separados: [], mandado: { 'Chácara Poços': '2026-12-03 16:40' },
+    { numero: '900101', cliente: 'Construtora Serra Alta', tipo: 'Entrega', quando: 'Hoje à tarde', endereco: 'Rua dos Ipês, 455 · Jd Quisisana', vendedor: 'Victor', prioridade: 'URGENTE', em_carga: false, separados: [], mandado: { 'Chácara Poços': '2026-12-03 16:40' }, rom: { 'Chácara Poços': { id: '2026-12-03 16:40:05', por: 'ISAÍAS' } },
       itens: [{ c: '5120', n: 'PISO CERAMICO 60X60 BEGE', q: '42', u: 'M2', local: 'Chácara Poços', b: ['7891234567895'], bip: true }, { c: '5121', n: 'ARGAMASSA AC-II 20KG', q: '15', u: 'SC', local: 'Barracão' },
               { c: '7730', n: 'RODAPE CERAMICO 8X60', q: '30', u: 'PC', local: 'Chácara Poços', b: ['7890000000017'], bip: true }, { c: '1263', n: 'AREIA MEDIA', q: '1', u: 'CM', local: 'Material bruto' }] },
     { numero: '900102', cliente: 'Ana Paula Ribeiro', tipo: 'Retira na expedição', quando: 'Amanhã', endereco: '', vendedor: 'Maicon', prioridade: 'NORMAL', em_carga: false, separados: [], mandado: {},
       itens: [{ c: '8810', n: 'PORCELANATO 80X80 CINZA', q: '25', u: 'M2', local: 'Chácara Poços' }, { c: '880', n: 'TIJOLO 8 FUROS', q: '500', u: 'UN', local: 'Material bruto' }] },
-    { numero: '900103', cliente: 'Carlos Eduardo Lima', tipo: 'Entrega', quando: '05/12', endereco: 'Rua Prefeito Chagas, 210 · Centro', vendedor: 'Victor', prioridade: 'AGENDADO', em_carga: false, separados: [], mandado: {},
+    { numero: '900103', cliente: 'Carlos Eduardo Lima', tipo: 'Entrega', quando: '05/12', endereco: 'Rua Prefeito Chagas, 210 · Centro', vendedor: 'Victor', prioridade: 'AGENDADO', em_carga: false, separados: [], mandado: { 'Chácara Poços': '2026-12-03 17:10' }, rom: { 'Chácara Poços': { id: '2026-12-03 17:10:44', por: 'ROGERIO' } },
       itens: [{ c: '6650', n: 'REVESTIMENTO 30X60 BRANCO', q: '18', u: 'M2', local: 'Chácara Poços' }] }
   ] };
 function get(q) {
@@ -218,9 +218,31 @@ function atualizar(mostrar) {
     if (!S.timer) S.timer = setInterval(function () { atualizar(false); }, 60000);
   }).catch(function () { if (mostrar) toast('Sem internet. Tente de novo.'); });
 }
-function mandado(p, locais) {
+function chaveMand(p, locais) {
   var m = p.mandado || {}, ks = Object.keys(m).filter(function (k) { return k === 'Todos' || locais.indexOf(k) >= 0 || (k === 'Barracão' && locais.indexOf('Loja') >= 0); });
-  return ks.length ? m[ks[0]] : '';
+  return ks.length ? ks[0] : '';
+}
+function mandado(p, locais) { var k = chaveMand(p, locais); return k ? p.mandado[k] : ''; }
+// romaneio = os pedidos que a logistica mandou juntos (mesmo envio)
+function romDe(p, locais) {
+  var k = chaveMand(p, locais); if (!k) return null;
+  var r = (p.rom || {})[k] || {};
+  return { id: r.id || p.mandado[k], por: r.por || '' };
+}
+function romaneios() {
+  var d = S.dados, g = {};
+  d.pedidos.forEach(function (p) {
+    var r = romDe(p, d.locais); if (!r) return;
+    (g[r.id] = g[r.id] || { id: r.id, por: r.por, peds: [] }).peds.push(p);
+  });
+  return Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) {
+    var ua = a.peds.some(function (p) { return p.prioridade === 'URGENTE'; }) ? 0 : 1, ub = b.peds.some(function (p) { return p.prioridade === 'URGENTE'; }) ? 0 : 1;
+    return ua - ub || (a.id < b.id ? -1 : 1);   // urgente primeiro; depois o mais antigo
+  });
+}
+function quando(id) {   // '2026-12-03 17:40:12' -> '03/12 às 17:40'
+  var m = /(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/.exec(String(id || ''));
+  return m ? m[3] + '/' + m[2] + ' às ' + m[4] + ':' + m[5] : String(id || '');
 }
 function meusItens(p) { var l = S.dados.locais; return (p.itens || []).filter(function (i) { return l.indexOf(i.local) >= 0; }); }
 function ordenar(peds, d) {
@@ -229,41 +251,49 @@ function ordenar(peds, d) {
   return peds.sort(function (a, b) { return (a.prioridade === 'URGENTE' ? 0 : 1) - (b.prioridade === 'URGENTE' ? 0 : 1) ||
     (mandado(b, d.locais) ? 1 : 0) - (mandado(a, d.locais) ? 1 : 0) || (ordem[a.prioridade] || 9) - (ordem[b.prioridade] || 9); });
 }
-// Luiz, 03/12: tela inicial limpa - so o romaneio que a logistica mandou e "ver pedidos disponiveis"
+// Luiz, 03/12: tela inicial limpa - ROMANEIOS ENVIADOS pela logistica (cada um abre os seus pedidos) e
+// PEDIDOS DISPONIVEIS (os que nao foram em romaneio: para separar fora de hora)
+function disponiveis() { var d = S.dados; return d.pedidos.filter(function (p) { return !mandado(p, d.locais); }); }
 function telaInicio() {
   S.tela = 'inicio';
-  var d = S.dados, mand = d.pedidos.filter(function (p) { return mandado(p, d.locais); });
-  var urgM = mand.filter(function (p) { return p.prioridade === 'URGENTE'; }).length;
-  var urgT = d.pedidos.filter(function (p) { return p.prioridade === 'URGENTE'; }).length;
+  var d = S.dados, roms = romaneios(), disp = disponiveis();
+  var urgD = disp.filter(function (p) { return p.prioridade === 'URGENTE'; }).length;
   var nSel = Object.keys(S.sel).length;
   var h = topo(true) + '<div class="wrap"><h1>Olá, ' + esc(primeiro(S.nome)) + '</h1><p class="sub">Bora pra separação!</p>' +
     '<div class="cartao cinza"><div class="lbl">' + esc(hojeTxt()) + '</div><div style="font-size:16px;margin-top:4px">Você separa: <b>' +
     esc(d.locais.join(' e ')) + '</b></div></div>';
-  h += '<div class="grande rom' + (mand.length ? '' : ' vaz') + '" onclick="abrirRomaneioLog()"><div class="gt">Romaneio de separação</div>' +
-    '<div class="gs">' + (mand.length ? 'A logística mandou ' + mand.length + ' pedido(s) para você' : 'Nenhum romaneio recebido agora') + '</div>' +
-    (urgM ? '<span class="urgb" style="margin:8px 0 0">' + urgM + ' URGENTE' + (urgM > 1 ? 'S' : '') + '</span>' : '') + '<div class="seta">›</div></div>';
-  h += '<div class="grande dis" onclick="telaLista();window.scrollTo(0,0)"><div class="gt">Ver pedidos disponíveis para separar</div>' +
-    '<div class="gs">' + d.pedidos.length + ' pedido(s)' + (urgT ? ' · ' + urgT + ' urgente(s)' : '') + '</div><div class="seta">›</div></div>';
+  h += '<div class="rot">Romaneios enviados · ' + roms.length + '</div>';
+  if (!roms.length) h += '<div class="grande rom vaz"><div class="gt">Nenhum romaneio agora</div><div class="gs">Quando a logística mandar, aparece aqui.</div></div>';
+  roms.forEach(function (r, i) {
+    var urg = r.peds.filter(function (p) { return p.prioridade === 'URGENTE'; }).length;
+    var ent = r.peds.filter(function (p) { return /^Entrega/i.test(p.tipo); }).length, ret = r.peds.length - ent;
+    h += '<div class="grande rom" onclick="abrirRomaneio(' + i + ')"><div class="gt">Romaneio ' + esc(quando(r.id)) + '</div>' +
+      '<div class="gs">' + r.peds.length + ' pedido(s)' + (r.por ? ' · mandado por ' + esc(primeiro(r.por)) : '') + '</div>' +
+      '<div class="gs" style="font-size:13px">' + (ent ? ent + ' entrega(s)' : '') + (ent && ret ? ' · ' : '') + (ret ? ret + ' retira(s)' : '') + '</div>' +
+      (urg ? '<span class="urgb" style="margin:8px 0 0">' + urg + ' URGENTE' + (urg > 1 ? 'S' : '') + '</span>' : '') + '<div class="seta">›</div></div>';
+  });
+  h += '<div class="rot">Fora de romaneio</div>';
+  h += '<div class="grande dis" onclick="telaLista();window.scrollTo(0,0)"><div class="gt">Pedidos disponíveis para separar</div>' +
+    '<div class="gs">' + disp.length + ' pedido(s) fora de romaneio' + (urgD ? ' · ' + urgD + ' urgente(s)' : '') + '</div><div class="seta">›</div></div>';
   if (nSel) h += '<button class="bt sec" onclick="abrirManifesto()">Continuar a separação (' + nSel + ' pedido(s))</button>';
   h += '</div>';
   $('app').innerHTML = h;
   d.pedidos.forEach(function (p) { var m = mandado(p, d.locais); if (m) S.vistos[p.numero + '|' + m] = 1; });
   salvar();
 }
-function abrirRomaneioLog() {
-  var d = S.dados, mand = d.pedidos.filter(function (p) { return mandado(p, d.locais); });
-  if (!mand.length) { toast('A logística ainda não mandou romaneio. Veja os pedidos disponíveis.'); return; }
-  mand.forEach(function (p) { S.sel[p.numero] = 1; });
+function abrirRomaneio(i) {
+  var r = romaneios()[i]; if (!r) return;
+  S.sel = {}; r.peds.forEach(function (p) { S.sel[p.numero] = 1; });   // abre so os pedidos deste romaneio
   salvar(); abrirManifesto();
 }
 function telaLista() {
   S.tela = 'lista';
-  var d = S.dados, peds = ordenar(d.pedidos.slice(), d);
+  var d = S.dados, peds = ordenar(disponiveis(), d);
   var nSel = Object.keys(S.sel).length;
   var h = '<div class="topo"><button class="rec" onclick="telaInicio();window.scrollTo(0,0)">‹ Início</button><img src="' + LOGO + '" alt=""><div class="app">PEDIDOS DISPONÍVEIS</div></div><div class="wrap">' +
-    '<p class="sub">Marque os pedidos que você vai separar.</p>';
+    '<p class="sub">Pedidos que não foram em romaneio. Marque os que você vai separar agora.</p>';
   h += '<div class="rot">Pedidos para separar · ' + peds.length + '</div>';
-  if (!peds.length) h += '<div class="vazio">Nenhum pedido para separar agora.<br>Quando a logística mandar, aparece aqui.</div>';
+  if (!peds.length) h += '<div class="vazio">Nenhum pedido fora de romaneio agora.</div>';
   peds.forEach(function (p) {
     var mi = meusItens(p), m = mandado(p, d.locais);
     h += '<div class="cartao ped' + (p.prioridade === 'URGENTE' ? ' urg' : '') + '" onclick="marcar(\'' + p.numero + '\')"><div class="ck' + (S.sel[p.numero] ? ' on' : '') + '"></div><div style="flex:1">' +
