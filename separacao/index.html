@@ -96,7 +96,10 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 .grande .seta { position:absolute; right:16px; top:50%; transform:translateY(-50%); font-size:34px; font-weight:300; opacity:.8; }
 .grande.rom { background:var(--rx); color:#fff; } .grande.rom.vaz { background:var(--cf); color:var(--cz); }
 .grande.rom .urgb { background:#fff; color:var(--vm); }
-.grande.dis { background:#fff; border:2px solid var(--tx); color:var(--tx); }
+.grande.dis { background:#fff; border:2px solid var(--az); color:var(--tx); } .grande.dis.ret { border-color:var(--lj); background:var(--ljc); }
+.grande.dis.ent .gt { color:var(--az); } .grande.dis.ret .gt { color:var(--lj); }
+.info { font-size:14px; color:var(--tx); background:#FFF8D6; border-radius:8px; padding:4px 8px; margin-top:5px; }
+.rot.ru { color:var(--vm); }
 /* bipar o codigo de barras (Luiz, 03/12) */
 .it .bc { font-size:13px; color:var(--tx); letter-spacing:1px; margin-top:2px; font-variant-numeric:tabular-nums; }
 .bip { font-size:11px; font-weight:700; letter-spacing:.5px; color:var(--az); background:var(--azc); border-radius:6px; padding:1px 6px; margin-left:6px; }
@@ -135,7 +138,9 @@ var FICT = { ok: true, nome: 'GABRIEL GERTS', local: 'Chácara Poços', locais: 
     { numero: '900101', cliente: 'Construtora Serra Alta', tipo: 'Entrega', quando: 'Hoje à tarde', endereco: 'Rua dos Ipês, 455 · Jd Quisisana', vendedor: 'Victor', prioridade: 'URGENTE', em_carga: false, separados: [], mandado: { 'Chácara Poços': '2026-12-03 16:40' }, rom: { 'Chácara Poços': { id: '2026-12-03 16:40:05', por: 'ISAÍAS' } },
       itens: [{ c: '5120', n: 'PISO CERAMICO 60X60 BEGE', q: '42', u: 'M2', local: 'Chácara Poços', b: ['7891234567895'], bip: true }, { c: '5121', n: 'ARGAMASSA AC-II 20KG', q: '15', u: 'SC', local: 'Barracão' },
               { c: '7730', n: 'RODAPE CERAMICO 8X60', q: '30', u: 'PC', local: 'Chácara Poços', b: ['7890000000017'], bip: true }, { c: '1263', n: 'AREIA MEDIA', q: '1', u: 'CM', local: 'Material bruto' }] },
-    { numero: '900102', cliente: 'Ana Paula Ribeiro', tipo: 'Retira na expedição', quando: 'Amanhã', endereco: '', vendedor: 'Maicon', prioridade: 'NORMAL', em_carga: false, separados: [], mandado: {},
+    { numero: '900104', cliente: 'Marcos Vinícius', tipo: 'Retira na expedição', quando: '', obs: 'Cliente está vindo retirar agora', endereco: '', vendedor: 'Victor', prioridade: 'URGENTE', em_carga: false, separados: [], mandado: {},
+      itens: [{ c: '4410', n: 'TORNEIRA PAREDE 1/2 CROMADA', q: '2', u: 'UN', local: 'Chácara Poços', b: ['7891234567895'], bip: true }] },
+    { numero: '900102', cliente: 'Ana Paula Ribeiro', tipo: 'Retira na expedição', quando: 'Sábado', obs: 'Cliente vem buscar só no sábado de manhã', endereco: '', vendedor: 'Maicon', prioridade: 'AGENDADO', em_carga: false, separados: [], mandado: {},
       itens: [{ c: '8810', n: 'PORCELANATO 80X80 CINZA', q: '25', u: 'M2', local: 'Chácara Poços' }, { c: '880', n: 'TIJOLO 8 FUROS', q: '500', u: 'UN', local: 'Material bruto' }] },
     { numero: '900103', cliente: 'Carlos Eduardo Lima', tipo: 'Entrega', quando: '05/12', endereco: 'Rua Prefeito Chagas, 210 · Centro', vendedor: 'Victor', prioridade: 'AGENDADO', em_carga: false, separados: [], mandado: { 'Chácara Poços': '2026-12-03 17:10' }, rom: { 'Chácara Poços': { id: '2026-12-03 17:10:44', por: 'ROGERIO' } },
       itens: [{ c: '6650', n: 'REVESTIMENTO 30X60 BRANCO', q: '18', u: 'M2', local: 'Chácara Poços' }] }
@@ -261,7 +266,7 @@ function ordenar(peds, d) {
   var ordem = { URGENTE: 0, NORMAL: 1, AGENDADO: 2 };
   // urgente sempre em cima; depois o que a logistica mandou; depois normal / agendado
   return peds.sort(function (a, b) { return (a.prioridade === 'URGENTE' ? 0 : 1) - (b.prioridade === 'URGENTE' ? 0 : 1) ||
-    (mandado(b, d.locais) ? 1 : 0) - (mandado(a, d.locais) ? 1 : 0) || (ordem[a.prioridade] || 9) - (ordem[b.prioridade] || 9); });
+    (ordem[a.prioridade] || 9) - (ordem[b.prioridade] || 9) || (mandado(b, d.locais) ? 1 : 0) - (mandado(a, d.locais) ? 1 : 0); });
 }
 // Luiz, 03/12: tela inicial limpa - ROMANEIOS ENVIADOS pela logistica (cada um abre os seus pedidos) e
 // PEDIDOS DISPONIVEIS (os que nao foram em romaneio: para separar fora de hora)
@@ -284,9 +289,15 @@ function telaInicio() {
       '<div class="gs" style="font-size:13px">' + (ent ? ent + ' entrega(s)' : '') + (ent && ret ? ' · ' : '') + (ret ? ret + ' retira(s)' : '') + '</div>' +
       (urg ? '<span class="urgb" style="margin:8px 0 0">' + urg + ' URGENTE' + (urg > 1 ? 'S' : '') + '</span>' : '') + '<div class="seta">›</div></div>';
   });
-  h += '<div class="rot">Fora de romaneio</div>';
-  h += '<div class="grande dis" onclick="telaLista();window.scrollTo(0,0)"><div class="gt">Pedidos disponíveis para separar</div>' +
-    '<div class="gs">' + disp.length + ' pedido(s) fora de romaneio' + (urgD ? ' · ' + urgD + ' urgente(s)' : '') + '</div><div class="seta">›</div></div>';
+  // Luiz, 03/12: fora de romaneio dividido em ENTREGA e RETIRA (para ele focar nos retira tambem)
+  h += '<div class="rot">Pedidos disponíveis (fora de romaneio)</div>';
+  [['ent', 'Pedidos de entrega'], ['ret', 'Pedidos de retira']].forEach(function (q) {
+    var ps = disp.filter(function (p) { return grupoTipo(p) === q[0]; });
+    var u = ps.filter(function (p) { return p.prioridade === 'URGENTE'; }).length, ag = ps.filter(function (p) { return p.prioridade === 'AGENDADO'; }).length;
+    h += '<div class="grande dis ' + q[0] + '" onclick="abrirLista(\'' + q[0] + '\')"><div class="gt">' + q[1] + '</div>' +
+      '<div class="gs">' + ps.length + ' pedido(s)' + (ag ? ' · ' + ag + ' com dia marcado' : '') + '</div>' +
+      (u ? '<span class="urgb" style="margin:8px 0 0">' + u + ' URGENTE' + (u > 1 ? 'S' : '') + '</span>' : '') + '<div class="seta">›</div></div>';
+  });
   if (nSel) h += '<button class="bt sec" onclick="abrirManifesto()">Continuar a separação (' + nSel + ' pedido(s))</button>';
   h += '</div>';
   $('app').innerHTML = h;
@@ -299,19 +310,30 @@ function abrirRomaneio(i) {
   S.origem = 'inicio';
   salvar(); abrirManifesto();
 }
+function grupoTipo(p) { return /^Entrega/i.test(String(p.tipo || '')) ? 'ent' : 'ret'; }
+function abrirLista(q) { S.lista = q; telaLista(); window.scrollTo(0, 0); }
+// o que o vendedor escreveu (quando + observacao): "esta vindo retirar agora", "so no sabado"...
+function infoPed(p) {
+  var q = String(p.quando || '').trim(), o = String(p.obs || '').trim();
+  if (o && q && o.toUpperCase().indexOf(q.toUpperCase()) >= 0) q = '';
+  if (o && q && q.toUpperCase().indexOf(o.toUpperCase()) >= 0) o = '';
+  return (q ? '<div class="info"><b>' + esc(q) + '</b></div>' : '') + (o ? '<div class="info">' + esc(o) + '</div>' : '');
+}
 function telaLista() {
   S.tela = 'lista';
-  var d = S.dados, peds = ordenar(disponiveis(), d);
+  var q = S.lista || 'ent', d = S.dados, peds = ordenar(disponiveis().filter(function (p) { return grupoTipo(p) === q; }), d);
   var nSel = Object.keys(S.sel).length;
-  var h = '<div class="topo"><button class="rec" onclick="telaInicio();window.scrollTo(0,0)">‹ Início</button><img src="' + LOGO + '" alt=""><div class="app">PEDIDOS DISPONÍVEIS</div></div><div class="wrap">' +
+  var h = '<div class="topo"><button class="rec" onclick="telaInicio();window.scrollTo(0,0)">‹ Início</button><img src="' + LOGO + '" alt=""><div class="app">' + (q === 'ent' ? 'PEDIDOS DE ENTREGA' : 'PEDIDOS DE RETIRA') + '</div></div><div class="wrap">' +
     '<p class="sub">Pedidos que não foram em romaneio. Toque no pedido que você vai separar agora.</p>';
-  h += '<div class="rot">Pedidos para separar · ' + peds.length + '</div>';
   if (!peds.length) h += '<div class="vazio">Nenhum pedido fora de romaneio agora.</div>';
+  var grupo = '', titulos = { URGENTE: 'Urgente · hoje / cliente vindo', NORMAL: 'Normal', AGENDADO: 'Dia marcado (mais pra frente)' };
   peds.forEach(function (p) {
+    if (p.prioridade !== grupo) { grupo = p.prioridade; h += '<div class="rot' + (grupo === 'URGENTE' ? ' ru' : '') + '">' + esc(titulos[grupo] || grupo) + ' · ' +
+      peds.filter(function (x) { return x.prioridade === grupo; }).length + '</div>'; }
     var mi = meusItens(p), m = mandado(p, d.locais);
     h += '<div class="cartao ped' + (p.prioridade === 'URGENTE' ? ' urg' : '') + '" onclick="abrirPedido(\'' + p.numero + '\')"><div style="flex:1">' +
       tipoTag(p) + '<div class="t">Pedido ' + esc(p.numero) + ' · ' + esc(p.cliente) + '</div>' +
-      '<div class="d">' + (p.quando ? esc(p.quando) : '') + (p.endereco ? (p.quando ? ' · ' : '') + esc(p.endereco) : '') + '</div><div class="chips">' +
+      infoPed(p) + (p.endereco ? '<div class="d">' + esc(p.endereco) + '</div>' : '') + '<div class="chips">' +
       (p.prioridade === 'URGENTE' ? '' : '<span class="chip ' + esc(p.prioridade) + '">' + esc(p.prioridade) + '</span>') +
       (m ? '<span class="chip mand">Logística mandou</span>' : '') +
       (p.em_carga ? '<span class="chip URGENTE">Já está na carga</span>' : '') +
@@ -358,7 +380,7 @@ function telaManifesto() {
     });
     var feito = !!S.feito[p.numero];
     corpo += '<div class="cartao' + (p.prioridade === 'URGENTE' ? ' urg' : '') + '">' + tipoTag(p) + '<div class="mcab"><span class="seq">' + (ix + 1) + '</span><div style="flex:1"><b>Pedido ' + esc(p.numero) + '</b> · ' + esc(p.cliente) +
-      '<div class="tag">' + (p.quando ? esc(p.quando) : '') + '</div>' + (p.endereco ? '<div class="tag">' + esc(p.endereco) + '</div>' : '') + '</div></div>' +
+      infoPed(p) + (p.endereco ? '<div class="tag">' + esc(p.endereco) + '</div>' : '') + '</div></div>' +
       '<div style="margin-top:8px">' + its + '</div><div class="pe"><button class="boc" onclick="ocorrencia(\'' + p.numero + '\')">⚠ Ocorrência</button>' +
       '<button class="bsp' + (feito ? ' on' : '') + '" onclick="pedidoFeito(\'' + p.numero + '\')">' + (feito ? '✓ Pedido separado' : 'Marcar separado') + '</button></div></div>';
   });
