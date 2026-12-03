@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#CC0A1E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Separação">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" href="icone-192.png">
+<title>Separação · Comercial Barbosa</title>
+<!-- App da SEPARACAO (Luiz, 03/12/2026): o separador entra, marca os pedidos, ve o manifesto (o que e dele com
+     quadradinho, o resto cinza), confere item a item, grava os separados e abre ocorrencia ("nao tem o produto").
+     Roda no iPhone e no Android pelo navegador (Adicionar a tela de inicio). Nuvem: script "Rastreio Motoristas Barbosa". -->
+<style>
+:root { --vm:#CC0A1E; --vme:#A50818; --vmc:#FDECEE; --vd:#0F7B45; --vdc:#E8F5EE; --az:#1D4E89; --azc:#EAF1FA;
+        --lj:#B45309; --ljc:#FEF3E7; --rx:#5B3FD9; --rxc:#EFEBFD; --tx:#1F2328; --cz:#6E7781; --cf:#F4F5F7; --ln:#E6E8EB; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body { margin:0; background:#fff; color:var(--tx); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; }
+body { padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
+button { font:inherit; border:0; cursor:pointer; }
+.topo { background:var(--vm); color:#fff; padding:calc(48px + env(safe-area-inset-top)) 18px 14px; position:relative; text-align:center; }
+.topo img { height:54px; max-width:80%; display:block; margin:0 auto 6px; }
+.topo .app { font-size:12px; letter-spacing:3px; font-weight:700; opacity:.95; }
+.topo .sair { position:absolute; right:12px; top:calc(12px + env(safe-area-inset-top)); background:rgba(255,255,255,.16); color:#fff;
+              border-radius:20px; padding:6px 12px; font-size:13px; }
+.topo .rec { position:absolute; left:12px; top:calc(12px + env(safe-area-inset-top)); background:rgba(255,255,255,.16); color:#fff;
+             border-radius:20px; padding:6px 12px; font-size:13px; }
+.wrap { padding:18px 18px 0; max-width:640px; margin:0 auto; }
+h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
+.sub { color:var(--cz); font-size:15px; margin:0 0 14px; }
+.cartao { background:#fff; border:1px solid var(--ln); border-radius:16px; padding:14px 16px; margin-bottom:12px; }
+.cinza { background:var(--cf); border-color:var(--cf); }
+.rot { font-size:12px; color:var(--cz); letter-spacing:.6px; font-weight:600; text-transform:uppercase; margin:18px 2px 8px; }
+.campo { display:block; width:100%; font-size:17px; padding:13px 14px; border-radius:12px; border:0; background:var(--cf); margin:6px 0 14px; color:var(--tx); }
+.lbl { font-size:13px; color:var(--cz); }
+.bt { display:block; width:100%; background:var(--vm); color:#fff; font-size:17px; font-weight:600; padding:15px; border-radius:14px; }
+.bt:active { background:var(--vme); }
+.bt.sec { background:var(--cf); color:var(--tx); }
+.bt.vd { background:var(--vd); }
+.bt[disabled] { opacity:.45; }
+.msg { color:var(--vm); font-size:14px; min-height:18px; margin:8px 2px; }
+.ped { display:flex; gap:12px; align-items:flex-start; cursor:pointer; }
+.ck { flex:none; width:26px; height:26px; border-radius:50%; border:2px solid #C4C9D0; display:flex; align-items:center; justify-content:center; margin-top:2px; }
+.ck.on { background:var(--vm); border-color:var(--vm); }
+.ck.on::after { content:""; width:7px; height:12px; border:solid #fff; border-width:0 2.5px 2.5px 0; transform:rotate(45deg) translate(-1px,-1px); }
+.ped .t { font-weight:600; font-size:16px; }
+.ped .d { color:var(--cz); font-size:14px; margin-top:2px; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.chip { font-size:12px; font-weight:600; padding:3px 9px; border-radius:20px; background:var(--cf); color:var(--cz); }
+.chip.URGENTE { background:var(--vmc); color:var(--vm); } .chip.NORMAL { background:var(--ljc); color:var(--lj); }
+.chip.AGENDADO { background:var(--azc); color:var(--az); } .chip.mand { background:var(--rxc); color:var(--rx); }
+.chip.ok { background:var(--vdc); color:var(--vd); }
+.barra { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--ln);
+         padding:12px 18px calc(12px + env(safe-area-inset-bottom)); }
+.barra .in { max-width:640px; margin:0 auto; display:flex; gap:10px; }
+.aviso { background:var(--rxc); color:var(--rx); border-radius:14px; padding:12px 14px; font-weight:600; font-size:15px; margin-bottom:12px; display:flex; gap:10px; align-items:center; }
+.vazio { text-align:center; color:var(--cz); padding:40px 10px; font-size:15px; }
+/* manifesto */
+.mcab { display:flex; gap:10px; align-items:center; }
+.seq { background:var(--vm); color:#fff; border-radius:8px; font-weight:700; font-size:13px; padding:2px 8px; }
+.it { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--ln); }
+.it:first-child { border-top:0; }
+.it .nm { flex:1; font-size:15px; } .it .cd { font-size:12px; color:var(--cz); }
+.it .qt { font-weight:700; font-size:16px; white-space:nowrap; } .it .un { font-weight:400; font-size:13px; color:var(--cz); }
+.it.fora { opacity:.45; } .it.fora .nm { text-decoration:none; }
+.it .q2 { flex:none; width:30px; height:30px; border-radius:8px; border:2px solid #C4C9D0; display:flex; align-items:center; justify-content:center; }
+.it.ok .q2 { background:var(--vd); border-color:var(--vd); }
+.it.ok .q2::after { content:""; width:7px; height:13px; border:solid #fff; border-width:0 2.5px 2.5px 0; transform:rotate(45deg) translate(-1px,-1px); }
+.it.ok .nm { color:var(--vd); }
+.pe { display:flex; gap:8px; margin-top:12px; }
+.pe button { flex:1; padding:11px; border-radius:12px; font-weight:600; font-size:14px; }
+.boc { background:var(--ljc); color:var(--lj); }
+.bsp { background:var(--cf); color:var(--tx); }
+.bsp.on { background:var(--vd); color:#fff; }
+.tag { font-size:12px; color:var(--cz); margin-top:2px; }
+/* janela */
+.fundo { position:fixed; inset:0; background:rgba(15,20,25,.45); display:flex; align-items:flex-end; justify-content:center; z-index:9; }
+.jan { background:#fff; width:100%; max-width:640px; border-radius:20px 20px 0 0; padding:20px 18px calc(18px + env(safe-area-inset-bottom)); max-height:92vh; overflow:auto; }
+.jan h2 { margin:0 0 4px; font-size:19px; }
+.toast { position:fixed; left:50%; bottom:calc(110px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#1F2328; color:#fff;
+         padding:11px 16px; border-radius:12px; font-size:14px; z-index:10; max-width:90%; text-align:center; }
+.carreg { text-align:center; color:var(--cz); padding:30px; }
+</style>
+</head>
+<body>
+<div id="app"><div class="carreg">Carregando…</div></div>
+<script>
+var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIMMUMgVPXfPpQd_RYVJ8ig-BKM8I3RWjIa5lWVI/exec';
+var LOGO = 'logo.png';
+var S = { t: localStorage.getItem('sep_t') || '', nome: localStorage.getItem('sep_nome') || '', local: localStorage.getItem('sep_local') || '',
+          dados: null, sel: lerJ('sep_sel', {}), ok: lerJ('sep_ok', {}), feito: lerJ('sep_feito', {}), tela: 'lista',
+          vistos: lerJ('sep_vistos', {}), timer: null };
+function lerJ(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+function salvar() { ['sel', 'ok', 'feito', 'vistos'].forEach(function (k) { localStorage.setItem('sep_' + k, JSON.stringify(S[k])); }); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function $(id) { return document.getElementById(id); }
+function toast(t) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3500); }
+// ?teste no endereco = pedidos ficticios, nada vai para a nuvem (para ver a tela / treinar)
+var TESTE = /[?&#]teste/.test(location.href);
+var FICT = { ok: true, nome: 'GABRIEL GERTS', local: 'Chácara Poços', locais: ['Chácara Poços'], em: '', tipos: ['Produto em falta', 'Quantidade menor que o pedido', 'Produto avariado', 'Produto errado no pedido', 'Outros'],
+  pedidos: [
+    { numero: '900101', cliente: 'Construtora Serra Alta', tipo: 'Entrega', quando: 'Hoje à tarde', endereco: 'Rua dos Ipês, 455 · Jd Quisisana', vendedor: 'Victor', prioridade: 'URGENTE', em_carga: false, separados: [], mandado: { 'Chácara Poços': '2026-12-03 16:40' },
+      itens: [{ c: '5120', n: 'PISO CERAMICO 60X60 BEGE', q: '42', u: 'M2', local: 'Chácara Poços' }, { c: '5121', n: 'ARGAMASSA AC-II 20KG', q: '15', u: 'SC', local: 'Barracão' },
+              { c: '7730', n: 'RODAPE CERAMICO 8X60', q: '30', u: 'PC', local: 'Chácara Poços' }, { c: '1263', n: 'AREIA MEDIA', q: '1', u: 'CM', local: 'Material bruto' }] },
+    { numero: '900102', cliente: 'Ana Paula Ribeiro', tipo: 'Retira na expedição', quando: 'Amanhã', endereco: '', vendedor: 'Maicon', prioridade: 'NORMAL', em_carga: false, separados: [], mandado: {},
+      itens: [{ c: '8810', n: 'PORCELANATO 80X80 CINZA', q: '25', u: 'M2', local: 'Chácara Poços' }, { c: '880', n: 'TIJOLO 8 FUROS', q: '500', u: 'UN', local: 'Material bruto' }] },
+    { numero: '900103', cliente: 'Carlos Eduardo Lima', tipo: 'Entrega', quando: '05/12', endereco: 'Rua Prefeito Chagas, 210 · Centro', vendedor: 'Victor', prioridade: 'AGENDADO', em_carga: false, separados: [], mandado: {},
+      itens: [{ c: '6650', n: 'REVESTIMENTO 30X60 BRANCO', q: '18', u: 'M2', local: 'Chácara Poços' }] }
+  ] };
+function get(q) {
+  if (TESTE) return Promise.resolve(q.api === 'sep_nomes' ? { ok: true, nomes: ['GABRIEL GERTS'] } : q.api === 'sep_sal' ? { ok: true, sal: '00' } : JSON.parse(JSON.stringify(FICT)));
+  return fetch(API + '?' + new URLSearchParams(q).toString()).then(function (r) { return r.json(); });
+}
+function post(o) {
+  if (TESTE) return Promise.resolve(o.acao === 'sep_login' ? { ok: true, t: 'teste', nome: 'GABRIEL GERTS', local: 'Chácara Poços' } : { ok: true });
+  return fetch(API, { method: 'POST', body: JSON.stringify(o) }).then(function (r) { return r.json(); });
+}
+function topo(botoes) {
+  return '<div class="topo">' + (botoes ? '<button class="rec" onclick="atualizar(true)">Atualizar</button><button class="sair" onclick="sair()">Sair</button>' : '') +
+         '<img src="' + LOGO + '" alt="Comercial Barbosa"><div class="app">SEPARAÇÃO</div></div>';
+}
+function hojeTxt() {
+  var d = new Date(), s = d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+function primeiro(n) { n = String(n || '').toLowerCase().split(' '); return n.map(function (p) { return p.charAt(0).toUpperCase() + p.slice(1); }).join(' '); }
+
+// ------------------------------------------------------------------ entrada
+function hexBytes(h) { var a = new Uint8Array(h.length / 2); for (var i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
+function bytesHex(b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+function pbkdf2(senha, sal) {
+  var enc = new TextEncoder();
+  return crypto.subtle.importKey('raw', enc.encode(senha), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+    return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: hexBytes(sal), iterations: 200000, hash: 'SHA-256' }, k, 256);
+  }).then(bytesHex);
+}
+function telaEntrar() {
+  pararTimer();
+  $('app').innerHTML = topo(false) + '<div class="wrap"><h1>Entrar</h1><p class="sub">Usuário e senha da Separação (os mesmos do computador).</p>' +
+    '<label class="lbl">Usuário</label><select id="u" class="campo"><option value="">Carregando…</option></select>' +
+    '<label class="lbl">Senha</label><input id="s" class="campo" type="password" autocomplete="current-password">' +
+    '<button class="bt" id="be" onclick="entrar()">Entrar</button><div class="msg" id="m"></div></div>';
+  get({ api: 'sep_nomes' }).then(function (d) {
+    var nomes = (d && d.nomes) || [];
+    $('u').innerHTML = '<option value="">Escolha o seu nome</option>' + nomes.map(function (n) {
+      return '<option' + (n === S.nome ? ' selected' : '') + '>' + esc(n) + '</option>';
+    }).join('');
+  }).catch(function () { $('m').textContent = 'Sem internet. Tente de novo.'; });
+  $('s').addEventListener('keydown', function (e) { if (e.key === 'Enter') entrar(); });
+}
+function entrar() {
+  var nome = $('u').value, senha = $('s').value.replace(/\s+/g, '');
+  if (!nome) { $('m').textContent = 'Escolha o seu nome.'; return; }
+  if (!senha) { $('m').textContent = 'Digite a senha.'; return; }
+  $('be').disabled = true; $('m').textContent = '';
+  somLiberar();
+  get({ api: 'sep_sal', nome: nome }).then(function (d) {
+    if (!d.ok) throw new Error('Usuário não encontrado.');
+    return pbkdf2(senha, d.sal);
+  }).then(function (h) { return post({ acao: 'sep_login', nome: nome, h: h }); }).then(function (r) {
+    if (!r.ok) throw new Error(r.erro === 'senha' ? 'Senha errada.' : 'Não consegui entrar.');
+    S.t = r.t; S.nome = r.nome; S.local = r.local;
+    localStorage.setItem('sep_t', r.t); localStorage.setItem('sep_nome', r.nome); localStorage.setItem('sep_local', r.local);
+    S.tela = 'lista'; atualizar(true);
+  }).catch(function (e) { $('be').disabled = false; $('m').textContent = e.message || 'Sem internet. Tente de novo.'; });
+}
+function sair() {
+  if (!confirm('Sair do app?')) return;
+  ['sep_t'].forEach(function (k) { localStorage.removeItem(k); });
+  S.t = ''; telaEntrar();
+}
+
+// ------------------------------------------------------------------ lista
+function pararTimer() { if (S.timer) clearInterval(S.timer); S.timer = null; }
+function atualizar(mostrar) {
+  if (!S.t) { telaEntrar(); return; }
+  if (mostrar && !S.dados) $('app').innerHTML = topo(true) + '<div class="carreg">Buscando os pedidos…</div>';
+  return get({ api: 'sep_lista', t: S.t }).then(function (d) {
+    if (!d.ok) { if (d.erro === 'sessao') { S.t = ''; localStorage.removeItem('sep_t'); telaEntrar(); } return; }
+    var novos = d.pedidos.filter(function (p) { return mandado(p, d.locais) && !S.vistos[p.numero + '|' + mandado(p, d.locais)]; });
+    S.dados = d;
+    var existe = {}; d.pedidos.forEach(function (p) { existe[p.numero] = 1; });
+    Object.keys(S.sel).forEach(function (n) { if (!existe[n]) delete S.sel[n]; });
+    if (novos.length && S.jaCarregou) { tocar(); toast('A logística mandou ' + novos.length + ' pedido(s) para separar'); }
+    S.jaCarregou = true;
+    salvar();
+    if (S.tela === 'lista') telaLista(); else if (mostrar) telaManifesto();
+    if (!S.timer) S.timer = setInterval(function () { atualizar(false); }, 60000);
+  }).catch(function () { if (mostrar) toast('Sem internet. Tente de novo.'); });
+}
+function mandado(p, locais) {
+  var m = p.mandado || {}, ks = Object.keys(m).filter(function (k) { return k === 'Todos' || locais.indexOf(k) >= 0 || (k === 'Barracão' && locais.indexOf('Loja') >= 0); });
+  return ks.length ? m[ks[0]] : '';
+}
+function meusItens(p) { var l = S.dados.locais; return (p.itens || []).filter(function (i) { return l.indexOf(i.local) >= 0; }); }
+function telaLista() {
+  S.tela = 'lista';
+  var d = S.dados, peds = d.pedidos.slice();
+  var ordem = { URGENTE: 0, NORMAL: 1, AGENDADO: 2 };
+  peds.sort(function (a, b) { return (mandado(b, d.locais) ? 1 : 0) - (mandado(a, d.locais) ? 1 : 0) || (ordem[a.prioridade] || 9) - (ordem[b.prioridade] || 9); });
+  var mand = peds.filter(function (p) { return mandado(p, d.locais); });
+  var nSel = Object.keys(S.sel).length;
+  var h = topo(true) + '<div class="wrap"><h1>Olá, ' + esc(primeiro(S.nome)) + '</h1><p class="sub">Bora pra separação!</p>' +
+    '<div class="cartao cinza"><div class="lbl">' + esc(hojeTxt()) + '</div><div style="font-size:16px;margin-top:4px">Você separa: <b>' +
+    esc(d.locais.join(' e ')) + '</b></div></div>';
+  if (mand.length) h += '<div class="aviso">📣 A logística mandou ' + mand.length + ' pedido(s) para você separar</div>';
+  h += '<div class="rot">Pedidos para separar · ' + peds.length + '</div>';
+  if (!peds.length) h += '<div class="vazio">Nenhum pedido para separar agora.<br>Quando a logística mandar, aparece aqui.</div>';
+  peds.forEach(function (p) {
+    var mi = meusItens(p), m = mandado(p, d.locais);
+    h += '<div class="cartao ped" onclick="marcar(\'' + p.numero + '\')"><div class="ck' + (S.sel[p.numero] ? ' on' : '') + '"></div><div style="flex:1">' +
+      '<div class="t">Pedido ' + esc(p.numero) + ' · ' + esc(p.cliente) + '</div>' +
+      '<div class="d">' + esc(p.tipo) + (p.quando ? ' · ' + esc(p.quando) : '') + '</div><div class="chips">' +
+      '<span class="chip ' + esc(p.prioridade) + '">' + esc(p.prioridade) + '</span>' +
+      (m ? '<span class="chip mand">Logística mandou</span>' : '') +
+      (p.em_carga ? '<span class="chip URGENTE">Já está na carga</span>' : '') +
+      '<span class="chip">' + mi.length + ' item(ns) seus</span></div></div></div>';
+  });
+  h += '</div><div class="barra"><div class="in"><button class="bt" ' + (nSel ? '' : 'disabled') + ' onclick="abrirManifesto()">' +
+    (nSel ? 'Separar ' + nSel + ' pedido(s)' : 'Marque os pedidos que vai separar') + '</button></div></div>';
+  $('app').innerHTML = h;
+  d.pedidos.forEach(function (p) { var m = mandado(p, d.locais); if (m) S.vistos[p.numero + '|' + m] = 1; });
+  salvar();
+}
+function marcar(n) { if (S.sel[n]) delete S.sel[n]; else S.sel[n] = 1; salvar(); telaLista(); }
+
+// ------------------------------------------------------------------ manifesto
+function abrirManifesto() { S.tela = 'manifesto'; telaManifesto(); window.scrollTo(0, 0); }
+function pedidosSel() { return S.dados.pedidos.filter(function (p) { return S.sel[p.numero]; }); }
+function telaManifesto() {
+  var peds = pedidosSel();
+  if (!peds.length) { telaLista(); return; }
+  var tot = 0, okT = 0;
+  var h = '<div class="topo"><button class="rec" onclick="telaLista()">‹ Voltar</button><img src="' + LOGO + '" alt=""><div class="app">ROMANEIO DE SEPARAÇÃO</div></div><div class="wrap">';
+  var corpo = '';
+  peds.forEach(function (p, ix) {
+    var meus = S.dados.locais;
+    var its = '';
+    (p.itens || []).forEach(function (i, k) {
+      var seu = meus.indexOf(i.local) >= 0, key = p.numero + '|' + k, ok = !!S.ok[key];
+      if (seu) { tot++; if (ok) okT++; }
+      its += '<div class="it' + (seu ? '' : ' fora') + (ok && seu ? ' ok' : '') + '"' + (seu ? ' onclick="item(\'' + key + '\')"' : '') + '>' +
+        '<div class="nm">' + esc(i.n) + '<div class="cd">' + esc(i.c) + (seu ? '' : ' · ' + esc(i.local === 'Material bruto' ? 'não separa' : i.local)) + '</div></div>' +
+        '<div class="qt">' + esc(i.q) + ' <span class="un">' + esc(i.u) + '</span></div>' + (seu ? '<div class="q2"></div>' : '<div style="width:30px"></div>') + '</div>';
+    });
+    var feito = !!S.feito[p.numero];
+    corpo += '<div class="cartao"><div class="mcab"><span class="seq">' + (ix + 1) + '</span><div style="flex:1"><b>Pedido ' + esc(p.numero) + '</b> · ' + esc(p.cliente) +
+      '<div class="tag">' + esc(p.tipo) + (p.quando ? ' · ' + esc(p.quando) : '') + '</div>' + (p.endereco ? '<div class="tag">' + esc(p.endereco) + '</div>' : '') + '</div></div>' +
+      '<div style="margin-top:8px">' + its + '</div><div class="pe"><button class="boc" onclick="ocorrencia(\'' + p.numero + '\')">⚠ Ocorrência</button>' +
+      '<button class="bsp' + (feito ? ' on' : '') + '" onclick="pedidoFeito(\'' + p.numero + '\')">' + (feito ? '✓ Pedido separado' : 'Marcar separado') + '</button></div></div>';
+  });
+  h += '<h1 style="font-size:20px">' + peds.length + ' pedido(s) · ' + tot + ' item(ns) para separar</h1><p class="sub">Toque em cada item quando pegar. Em cinza: não é da sua separação.</p>' +
+    '<div class="lbl" style="margin:-6px 2px 12px">' + okT + ' de ' + tot + ' conferidos</div>' + corpo;
+  var nF = peds.filter(function (p) { return S.feito[p.numero]; }).length;
+  h += '</div><div class="barra"><div class="in"><button class="bt vd" ' + (nF ? '' : 'disabled') + ' onclick="gravar()">' +
+    (nF ? 'Gravar ' + nF + ' pedido(s) separado(s)' : 'Marque os pedidos separados') + '</button></div></div>';
+  $('app').innerHTML = h;
+}
+function item(key) {
+  if (S.ok[key]) delete S.ok[key]; else S.ok[key] = 1;
+  // todos os itens seus do pedido conferidos -> marca o pedido como separado
+  var n = key.split('|')[0], p = S.dados.pedidos.filter(function (x) { return String(x.numero) === n; })[0];
+  if (p) {
+    var todos = (p.itens || []).every(function (i, k) { return S.dados.locais.indexOf(i.local) < 0 || S.ok[n + '|' + k]; });
+    if (todos) S.feito[n] = 1; else delete S.feito[n];
+  }
+  salvar(); var y = window.scrollY; telaManifesto(); window.scrollTo(0, y);
+}
+function pedidoFeito(n) { if (S.feito[n]) delete S.feito[n]; else S.feito[n] = 1; salvar(); var y = window.scrollY; telaManifesto(); window.scrollTo(0, y); }
+function gravar() {
+  var ns = pedidosSel().filter(function (p) { return S.feito[p.numero]; }).map(function (p) { return p.numero; });
+  if (!ns.length) return;
+  var falta = pedidosSel().filter(function (p) { return S.feito[p.numero] && meusItens(p).some(function (i) {
+    var k = p.itens.indexOf(i); return !S.ok[p.numero + '|' + k]; }); }).length;
+  if (!confirm('Gravar ' + ns.length + ' pedido(s) como separado(s)?' + (falta ? '\n\n' + falta + ' pedido(s) com item ainda não conferido.' : ''))) return;
+  post({ acao: 'sep_feito', t: S.t, pedidos: ns }).then(function (r) {
+    if (!r.ok) { if (r.erro === 'sessao') { telaEntrar(); return; } throw new Error(); }
+    ns.forEach(function (n) {
+      delete S.sel[n]; delete S.feito[n];
+      Object.keys(S.ok).forEach(function (k) { if (k.split('|')[0] === String(n)) delete S.ok[k]; });
+    });
+    salvar(); toast('Gravado! ' + ns.length + ' pedido(s) separado(s). A logística já vê.');
+    S.dados.pedidos = S.dados.pedidos.filter(function (p) { return ns.indexOf(p.numero) < 0; });
+    pedidosSel().length ? telaManifesto() : telaLista();
+    window.scrollTo(0, 0);
+  }).catch(function () { toast('Sem internet: não gravou. Tente de novo.'); });
+}
+
+// ------------------------------------------------------------------ ocorrencia
+function ocorrencia(n) {
+  var p = S.dados.pedidos.filter(function (x) { return String(x.numero) === String(n); })[0];
+  var tipos = (S.dados.tipos && S.dados.tipos.length) ? S.dados.tipos : ['Produto em falta', 'Outros'];
+  var its = meusItens(p);
+  var f = document.createElement('div'); f.className = 'fundo';
+  f.innerHTML = '<div class="jan"><h2>Ocorrência · Pedido ' + esc(n) + '</h2><p class="sub">Vai para a logística e para o vendedor (' + esc(p.vendedor || 'do pedido') + ').</p>' +
+    '<label class="lbl">O que aconteceu</label><select id="ot" class="campo">' + tipos.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select>' +
+    '<label class="lbl">Produto</label><select id="oi" class="campo"><option value="">Pedido todo</option>' + its.map(function (i) {
+      return '<option>' + esc(i.c + ' - ' + i.n + ' (' + i.q + ' ' + i.u + ')') + '</option>'; }).join('') + '</select>' +
+    '<label class="lbl">Explique (ex.: só tem 3, faltam 2)</label><textarea id="od" class="campo" rows="3"></textarea>' +
+    '<button class="bt" id="ob">Enviar ocorrência</button><button class="bt sec" style="margin-top:8px" id="oc">Cancelar</button></div>';
+  document.body.appendChild(f);
+  $('oc').onclick = function () { f.remove(); };
+  $('ob').onclick = function () {
+    $('ob').disabled = true;
+    post({ acao: 'sep_ocorrencia', t: S.t, pedido: n, tipo: $('ot').value, item: $('oi').value, descricao: $('od').value.trim() }).then(function (r) {
+      if (!r.ok) throw new Error();
+      f.remove(); toast('Ocorrência enviada para a logística e o vendedor.');
+    }).catch(function () { $('ob').disabled = false; toast('Sem internet: não enviou. Tente de novo.'); });
+  };
+}
+
+// ------------------------------------------------------------------ aviso sonoro (pedido novo da logistica)
+var AC = null;
+function somLiberar() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) {} }
+function tocar() {
+  try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch (e) {}
+  if (!AC) return;
+  [0, 0.25].forEach(function (t) {
+    var o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 880; o.connect(g); g.connect(AC.destination);
+    g.gain.setValueAtTime(0.25, AC.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + t + 0.22);
+    o.start(AC.currentTime + t); o.stop(AC.currentTime + t + 0.23);
+  });
+}
+document.addEventListener('click', somLiberar, { once: true });
+document.addEventListener('visibilitychange', function () { if (!document.hidden && S.t) atualizar(false); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+S.t ? atualizar(true) : telaEntrar();
+</script>
+</body>
+</html>
