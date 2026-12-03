@@ -102,7 +102,10 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 .bip { font-size:11px; font-weight:700; letter-spacing:.5px; color:var(--az); background:var(--azc); border-radius:6px; padding:1px 6px; margin-left:6px; }
 .it.ok .bip { color:var(--vd); background:var(--vdc); }
 .cam { position:relative; background:#000; border-radius:14px; overflow:hidden; aspect-ratio:4/3; margin:10px 0 12px; }
-.cam video { width:100%; height:100%; object-fit:cover; display:block; }
+.cam video { width:100%; height:100%; object-fit:cover; display:block; transform-origin:center; }
+.cam .zoom { position:absolute; top:8px; left:0; right:0; display:flex; justify-content:center; gap:6px; }
+.cam .zoom button { background:rgba(0,0,0,.55); color:#fff; border-radius:16px; padding:6px 12px; font-size:14px; font-weight:700; }
+.cam .zoom button.on { background:#fff; color:#000; }
 .cam .mira { position:absolute; left:10%; right:10%; top:42%; height:16%; border:3px solid rgba(255,255,255,.9); border-radius:10px; box-shadow:0 0 0 999px rgba(0,0,0,.25); }
 .cam .linha { position:absolute; left:12%; right:12%; top:50%; height:2px; background:#FF3B30; }
 .cam .st { position:absolute; left:0; right:0; bottom:8px; text-align:center; color:#fff; font-size:13px; }
@@ -207,6 +210,15 @@ function atualizar(mostrar) {
   if (mostrar && !S.dados) $('app').innerHTML = topo(true) + '<div class="carreg">Buscando os pedidos…</div>';
   return get({ api: 'sep_lista', t: S.t }).then(function (d) {
     if (!d.ok) { if (d.erro === 'sessao') { S.t = ''; localStorage.removeItem('sep_t'); telaEntrar(); } return; }
+    // Luiz, 03/12: quem e SO da Loja (Gertz) nao ve pedido/item do Barracao (argamassa etc.) e vice-versa.
+    // Sem local (Fagner, Vitor) continua Loja + Barracao.
+    if (d.local === 'Loja' || d.local === 'Barracão') {
+      var so = [d.local];
+      d.locais = so;
+      d.pedidos = d.pedidos.filter(function (p) {
+        return (p.itens || []).some(function (i) { return so.indexOf(i.local) >= 0 && (p.separados || []).indexOf(i.local) < 0; });
+      });
+    }
     var novos = d.pedidos.filter(function (p) { return mandado(p, d.locais) && !S.vistos[p.numero + '|' + mandado(p, d.locais)]; });
     S.dados = d;
     var existe = {}; d.pedidos.forEach(function (p) { existe[p.numero] = 1; });
@@ -219,7 +231,7 @@ function atualizar(mostrar) {
   }).catch(function () { if (mostrar) toast('Sem internet. Tente de novo.'); });
 }
 function chaveMand(p, locais) {
-  var m = p.mandado || {}, ks = Object.keys(m).filter(function (k) { return k === 'Todos' || locais.indexOf(k) >= 0 || (k === 'Barracão' && locais.indexOf('Loja') >= 0); });
+  var m = p.mandado || {}, ks = Object.keys(m).filter(function (k) { return k === 'Todos' || locais.indexOf(k) >= 0; });
   return ks.length ? ks[0] : '';
 }
 function mandado(p, locais) { var k = chaveMand(p, locais); return k ? p.mandado[k] : ''; }
@@ -284,6 +296,7 @@ function telaInicio() {
 function abrirRomaneio(i) {
   var r = romaneios()[i]; if (!r) return;
   S.sel = {}; r.peds.forEach(function (p) { S.sel[p.numero] = 1; });   // abre so os pedidos deste romaneio
+  S.origem = 'inicio';
   salvar(); abrirManifesto();
 }
 function telaLista() {
@@ -291,12 +304,12 @@ function telaLista() {
   var d = S.dados, peds = ordenar(disponiveis(), d);
   var nSel = Object.keys(S.sel).length;
   var h = '<div class="topo"><button class="rec" onclick="telaInicio();window.scrollTo(0,0)">‹ Início</button><img src="' + LOGO + '" alt=""><div class="app">PEDIDOS DISPONÍVEIS</div></div><div class="wrap">' +
-    '<p class="sub">Pedidos que não foram em romaneio. Marque os que você vai separar agora.</p>';
+    '<p class="sub">Pedidos que não foram em romaneio. Toque no pedido que você vai separar agora.</p>';
   h += '<div class="rot">Pedidos para separar · ' + peds.length + '</div>';
   if (!peds.length) h += '<div class="vazio">Nenhum pedido fora de romaneio agora.</div>';
   peds.forEach(function (p) {
     var mi = meusItens(p), m = mandado(p, d.locais);
-    h += '<div class="cartao ped' + (p.prioridade === 'URGENTE' ? ' urg' : '') + '" onclick="marcar(\'' + p.numero + '\')"><div class="ck' + (S.sel[p.numero] ? ' on' : '') + '"></div><div style="flex:1">' +
+    h += '<div class="cartao ped' + (p.prioridade === 'URGENTE' ? ' urg' : '') + '" onclick="abrirPedido(\'' + p.numero + '\')"><div style="flex:1">' +
       tipoTag(p) + '<div class="t">Pedido ' + esc(p.numero) + ' · ' + esc(p.cliente) + '</div>' +
       '<div class="d">' + (p.quando ? esc(p.quando) : '') + (p.endereco ? (p.quando ? ' · ' : '') + esc(p.endereco) : '') + '</div><div class="chips">' +
       (p.prioridade === 'URGENTE' ? '' : '<span class="chip ' + esc(p.prioridade) + '">' + esc(p.prioridade) + '</span>') +
@@ -304,8 +317,7 @@ function telaLista() {
       (p.em_carga ? '<span class="chip URGENTE">Já está na carga</span>' : '') +
       '<span class="chip">' + mi.length + ' item(ns) seus</span></div></div></div>';
   });
-  h += '</div><div class="barra"><div class="in"><button class="bt" ' + (nSel ? '' : 'disabled') + ' onclick="abrirManifesto()">' +
-    (nSel ? 'Separar ' + nSel + ' pedido(s)' : 'Marque os pedidos que vai separar') + '</button></div></div>';
+  h += '</div>';
   $('app').innerHTML = h;
   d.pedidos.forEach(function (p) { var m = mandado(p, d.locais); if (m) S.vistos[p.numero + '|' + m] = 1; });
   salvar();
@@ -316,16 +328,21 @@ function tipoTag(p) {
   var txt = c === 'ent' ? 'ENTREGA' : c === 'exp' ? 'RETIRA NA EXPEDIÇÃO' : c === 'loj' ? 'RETIRA NA LOJA' : esc(t.toUpperCase());
   return '<div><span class="tipo ' + c + '">' + txt + '</span>' + (p.prioridade === 'URGENTE' ? '<span class="urgb">URGENTE</span>' : '') + '</div>';
 }
-function marcar(n) { if (S.sel[n]) delete S.sel[n]; else S.sel[n] = 1; salvar(); telaLista(); }
+// Luiz, 03/12: toca no pedido -> abre SO ele; Voltar limpa a selecao (nao mistura a separacao)
+function abrirPedido(n) { S.sel = {}; S.sel[n] = 1; S.origem = 'lista'; salvar(); abrirManifesto(); }
+function voltar() {
+  S.sel = {}; salvar(); window.scrollTo(0, 0);
+  if (S.origem === 'lista') telaLista(); else telaInicio();
+}
 
 // ------------------------------------------------------------------ manifesto
 function abrirManifesto() { S.tela = 'manifesto'; telaManifesto(); window.scrollTo(0, 0); }
 function pedidosSel() { return S.dados.pedidos.filter(function (p) { return S.sel[p.numero]; }); }
 function telaManifesto() {
   var peds = pedidosSel();
-  if (!peds.length) { telaLista(); return; }
+  if (!peds.length) { voltar(); return; }
   var tot = 0, okT = 0;
-  var h = '<div class="topo"><button class="rec" onclick="telaInicio();window.scrollTo(0,0)">‹ Início</button><img src="' + LOGO + '" alt=""><div class="app">ROMANEIO DE SEPARAÇÃO</div></div><div class="wrap">';
+  var h = '<div class="topo"><button class="rec volt" onclick="voltar()">‹ Voltar</button><img src="' + LOGO + '" alt=""><div class="app">ROMANEIO DE SEPARAÇÃO</div></div><div class="wrap">';
   var corpo = '';
   peds.forEach(function (p, ix) {
     var meus = S.dados.locais;
@@ -348,7 +365,7 @@ function telaManifesto() {
   h += '<h1 style="font-size:20px">' + peds.length + ' pedido(s) · ' + tot + ' item(ns) para separar</h1><p class="sub">Toque em cada item quando pegar. <b>BIPAR</b> = tem que ler o código de barras do produto. Em cinza: não é da sua separação.</p>' +
     '<div class="lbl" style="margin:-6px 2px 12px">' + okT + ' de ' + tot + ' conferidos</div>' + corpo;
   var nF = peds.filter(function (p) { return S.feito[p.numero]; }).length;
-  h += '</div><div class="barra"><div class="in"><button class="bt vd" ' + (nF ? '' : 'disabled') + ' onclick="gravar()">' +
+  h += '</div><div class="barra"><div class="in" style="display:flex;gap:8px"><button class="bt sec" style="flex:0 0 32%" onclick="voltar()">‹ Voltar</button><button class="bt vd" ' + (nF ? '' : 'disabled') + ' onclick="gravar()">' +
     (nF ? 'Gravar ' + nF + ' pedido(s) separado(s)' : 'Marque os pedidos separados') + '</button></div></div>';
   $('app').innerHTML = h;
 }
@@ -405,34 +422,110 @@ function fecharBipar() {
   if (BIP) { BIP.fim = true; try { if (BIP.parar) BIP.parar(); } catch (e) {} }
   BIP = null; var f = $('fbip'); if (f) f.remove();
 }
+// 03/12 noite (Luiz: "nao le"): camera em alta resolucao + foco continuo; o leitor do Android so e usado se ele
+// realmente le EAN (em muitos celulares ele existe mas nao le nada); senao ZXing so com os formatos de produto.
+var CAM = { video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } }, audio: false };
+function msgCam(e) {
+  var n = (e && e.name) || '';
+  return n === 'NotAllowedError' ? 'Câmera bloqueada: libere a câmera para este site (ou digite o número).' :
+         n === 'NotFoundError' ? 'Não achei a câmera: digite o número.' :
+         n === 'NotReadableError' ? 'A câmera está em uso por outro app: feche e tente de novo.' :
+         'Não abriu a câmera (' + (n || (e && e.message) || 'erro') + '): digite o número.';
+}
+function focoContinuo(st) {
+  try { var t = st.getVideoTracks()[0]; t.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () {}); } catch (e) {}
+}
+function leitorNativoOk() {
+  if (!('BarcodeDetector' in window) || !BarcodeDetector.getSupportedFormats) return Promise.resolve(false);
+  return BarcodeDetector.getSupportedFormats().then(function (f) { return f.indexOf('ean_13') >= 0; }).catch(function () { return false; });
+}
+// Luiz, 03/12: tem produto com codigo de barras MINUSCULO -> zoom (do celular quando tem, senao recorte ampliado
+// do meio da imagem), resolucao alta, foco continuo, lanterna, e cada leitura tenta tambem o meio ampliado 2x.
+var ZXR = null;
+function zxLeitor() {
+  if (ZXR) return ZXR;
+  var hints = new Map(), F = ZXing.BarcodeFormat;
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.ITF]);
+  hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  ZXR = new ZXing.MultiFormatReader(); ZXR.setHints(hints);
+  return ZXR;
+}
+// le um recorte do meio (1/z da largura e da altura) ampliado num canvas; devolve Promise(texto ou '')
+function lerRecorte(fonte, w, h, z, det) {
+  var cw = w / z, ch = h / z, esc = Math.max(1, Math.min(3, 1600 / cw));
+  var c = lerRecorte.c || (lerRecorte.c = document.createElement('canvas'));
+  c.width = Math.round(cw * esc); c.height = Math.round(ch * esc);
+  var g = c.getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(fonte, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, c.width, c.height);
+  if (det) return det.detect(c).then(function (r) { return r && r.length ? r[0].rawValue : ''; }).catch(function () { return ''; });
+  try {
+    var bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)));
+    return Promise.resolve(zxLeitor().decode(bmp).getText());
+  } catch (e) { return Promise.resolve(''); }
+}
 function abrirCamera() {
   var v = $('bv'), b = BIP;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('bst').textContent = 'Câmera não disponível: digite o número.'; return; }
-  if ('BarcodeDetector' in window) {
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (st) {
+  var det = null;
+  leitorNativoOk().then(function (nativo) {
+    if (nativo) { det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'itf'] }); return; }
+    return carregarZXing().catch(function () { throw { name: 'sem internet para o leitor' }; });
+  }).then(function () {
+    if (b.fim) return;
+    return navigator.mediaDevices.getUserMedia(CAM).then(function (st) {
       if (b.fim) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
-      v.srcObject = st; v.play();
+      v.srcObject = st; v.play(); focoContinuo(st);
       b.parar = function () { st.getTracks().forEach(function (t) { t.stop(); }); };
-      var det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'itf', 'code_39'] });
-      $('bst').textContent = 'Aponte para o código de barras';
+      b.zoom = 1; b.track = st.getVideoTracks()[0];
+      var cap = {}; try { cap = b.track.getCapabilities ? b.track.getCapabilities() : {}; } catch (e) {}
+      b.zoomHw = cap.zoom && cap.zoom.max > 1 ? cap.zoom : null;
+      montarControles(cap);
+      $('bst').textContent = 'Aponte para o código de barras (pequeno? use o zoom)';
+      var vez = 0;
       (function ler() {
         if (b.fim) return;
-        det.detect(v).then(function (r) { if (r && r.length) conferirCodigo(r[0].rawValue, false); })
-          .catch(function () {}).then(function () { setTimeout(ler, 200); });
+        var w = v.videoWidth, h = v.videoHeight;
+        if (!w || !h) { setTimeout(ler, 200); return; }
+        // zoom do celular ja amplia a imagem toda; sem ele o zoom e o recorte. Uma vez sim outra nao tenta 2x a mais.
+        var zBase = b.zoomHw ? 1 : b.zoom, z = (vez++ % 2) ? zBase * 2 : zBase;
+        lerRecorte(v, w, h, Math.min(z, 6), det).then(function (txt) {
+          if (txt) conferirCodigo(txt, false);
+        }).then(function () { setTimeout(ler, 120); });
       })();
-    }).catch(function () { $('bst').textContent = 'Sem permissão da câmera: libere ou digite o número.'; });
-    return;
-  }
-  // iPhone e navegadores sem o leitor: ZXing
-  carregarZXing().then(function () {
-    if (b.fim) return;
-    var r = new ZXing.BrowserMultiFormatReader();
-    b.parar = function () { r.reset(); };
-    $('bst').textContent = 'Aponte para o código de barras';
-    return r.decodeFromConstraints({ video: { facingMode: 'environment' }, audio: false }, v, function (res) {
-      if (res && !b.fim) conferirCodigo(res.getText(), false);
     });
-  }).catch(function () { if (!b.fim) $('bst').textContent = 'Não abriu a câmera: libere a câmera ou digite o número.'; });
+  }).catch(function (e) { if (!b.fim) $('bst').textContent = msgCam(e); });
+}
+function montarControles(cap) {
+  var b = BIP, box = document.querySelector('#fbip .cam'); if (!box) return;
+  var d = document.createElement('div'); d.className = 'zoom';
+  d.innerHTML = [1, 2, 3, 4].map(function (z) { return '<button data-z="' + z + '"' + (z === 1 ? ' class="on"' : '') + '>' + z + 'x</button>'; }).join('') +
+    (cap.torch ? '<button data-l="1">Luz</button>' : '');
+  box.appendChild(d);
+  d.onclick = function (e) {
+    var t = e.target; if (!t.dataset) return;
+    if (t.dataset.z) {
+      b.zoom = +t.dataset.z;
+      [].forEach.call(d.querySelectorAll('[data-z]'), function (x) { x.className = x === t ? 'on' : ''; });
+      if (b.zoomHw) {
+        var zz = Math.min(b.zoomHw.max, Math.max(b.zoomHw.min || 1, b.zoom));
+        b.track.applyConstraints({ advanced: [{ zoom: zz }] }).catch(function () {});
+        $('bv').style.transform = '';
+      } else $('bv').style.transform = 'scale(' + b.zoom + ')';   // mostra ampliado (o recorte que o leitor usa)
+    } else if (t.dataset.l) {
+      b.luz = !b.luz; t.className = b.luz ? 'on' : '';
+      b.track.applyConstraints({ advanced: [{ torch: b.luz }] }).catch(function () {});
+    }
+  };
+}
+// mesmo produto: codigo igual (sem zeros na frente) ou a CAIXA (DUN-14) do mesmo EAN-13
+function mesmoCodigo(lido, cad) {
+  var a = String(lido || '').replace(/\D/g, ''), c = String(cad || '').replace(/\D/g, '');
+  if (!a || !c) return false;
+  if (a.replace(/^0+/, '') === c.replace(/^0+/, '')) return true;
+  if (a.length === 14 && c.length === 13 && a.substr(1, 12) === c.substr(0, 12)) return true;
+  if (c.length === 14 && a.length === 13 && c.substr(1, 12) === a.substr(0, 12)) return true;
+  return false;
 }
 var ZX = null;
 function carregarZXing() {
@@ -450,13 +543,13 @@ function conferirCodigo(cod, digitado) {
   var agora = Date.now();
   if (!digitado && d === b.ultimo && agora - b.quando < 2500) return;   // o mesmo codigo lido de novo em seguida
   b.ultimo = d; b.quando = agora;
-  var certo = (b.item.b || []).some(function (x) { return soDig(x) === d; });
+  var certo = (b.item.b || []).some(function (x) { return mesmoCodigo(cod, x); });
   if (certo) {
     S.ok[b.key] = 1; okSom(); fecharBipar(); toast('✓ Conferido: ' + b.item.n); conferirPedido(b.key); return;
   }
   // de quem e esse codigo? (outro produto dos pedidos abertos)
   var de = '';
-  pedidosSel().forEach(function (p) { (p.itens || []).forEach(function (i) { if (!de && (i.b || []).some(function (x) { return soDig(x) === d; })) de = i.n; }); });
+  pedidosSel().forEach(function (p) { (p.itens || []).forEach(function (i) { if (!de && (i.b || []).some(function (x) { return mesmoCodigo(cod, x); })) de = i.n; }); });
   erroSom();
   var r = $('bres'); r.className = 'res erro';
   r.innerHTML = '✖ PRODUTO ERRADO — não separe este.<br><span style="font-weight:400">Leu ' + esc(cod) + (de ? ' = ' + esc(de) : ' (não é deste pedido)') + '</span>';
