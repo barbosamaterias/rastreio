@@ -123,7 +123,7 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 <script>
 var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIMMUMgVPXfPpQd_RYVJ8ig-BKM8I3RWjIa5lWVI/exec';
 var LOGO = 'logo.png';
-var S = { t: localStorage.getItem('sep_t') || '', nome: localStorage.getItem('sep_nome') || '', local: localStorage.getItem('sep_local') || '',
+var S = { romAtual: localStorage.getItem('sep_rom') || '', t: localStorage.getItem('sep_t') || '', nome: localStorage.getItem('sep_nome') || '', local: localStorage.getItem('sep_local') || '',
           dados: null, sel: lerJ('sep_sel', {}), ok: lerJ('sep_ok', {}), feito: lerJ('sep_feito', {}), tela: 'inicio',
           vistos: lerJ('sep_vistos', {}), timer: null };
 function lerJ(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
@@ -307,7 +307,7 @@ function telaInicio() {
 function abrirRomaneio(i) {
   var r = romaneios()[i]; if (!r) return;
   S.sel = {}; r.peds.forEach(function (p) { S.sel[p.numero] = 1; });   // abre so os pedidos deste romaneio
-  S.origem = 'inicio';
+  S.origem = 'inicio'; S.romAtual = r.id; localStorage.setItem('sep_rom', r.id);
   salvar(); abrirManifesto();
 }
 function grupoTipo(p) { return /^Entrega/i.test(String(p.tipo || '')) ? 'ent' : 'ret'; }
@@ -351,7 +351,7 @@ function tipoTag(p) {
   return '<div><span class="tipo ' + c + '">' + txt + '</span>' + (p.prioridade === 'URGENTE' ? '<span class="urgb">URGENTE</span>' : '') + '</div>';
 }
 // Luiz, 03/12: toca no pedido -> abre SO ele; Voltar limpa a selecao (nao mistura a separacao)
-function abrirPedido(n) { S.sel = {}; S.sel[n] = 1; S.origem = 'lista'; salvar(); abrirManifesto(); }
+function abrirPedido(n) { S.sel = {}; S.sel[n] = 1; S.origem = 'lista'; S.romAtual = ''; localStorage.setItem('sep_rom', ''); salvar(); abrirManifesto(); }
 function voltar() {
   S.sel = {}; salvar(); window.scrollTo(0, 0);
   if (S.origem === 'lista') telaLista(); else telaInicio();
@@ -593,8 +593,11 @@ function gravar() {
   var falta = pedidosSel().filter(function (p) { return S.feito[p.numero] && meusItens(p).some(function (i) {
     var k = p.itens.indexOf(i); return !S.ok[p.numero + '|' + k]; }); }).length;
   if (!confirm('Gravar ' + ns.length + ' pedido(s) como separado(s)?' + (falta ? '\n\n' + falta + ' pedido(s) com item ainda não conferido.' : ''))) return;
+  var rel = relatorio(ns);
   post({ acao: 'sep_feito', t: S.t, pedidos: ns }).then(function (r) {
     if (!r.ok) { if (r.erro === 'sessao') { telaEntrar(); return; } throw new Error(); }
+    // Luiz, 03/12: o romaneio PREENCHIDO (o que conferiu, o que bipou) vai para a Logistica imprimir
+    post({ acao: 'sep_ocorrencia', t: S.t, pedido: ns[0], tipo: 'ROMANEIO_APP', item: rel.rom, descricao: JSON.stringify(rel) }).catch(function () {});
     ns.forEach(function (n) {
       delete S.sel[n]; delete S.feito[n];
       Object.keys(S.ok).forEach(function (k) { if (k.split('|')[0] === String(n)) delete S.ok[k]; });
@@ -604,6 +607,21 @@ function gravar() {
     pedidosSel().length ? telaManifesto() : telaInicio();
     window.scrollTo(0, 0);
   }).catch(function () { toast('Sem internet: não gravou. Tente de novo.'); });
+}
+
+// o que foi conferido em cada pedido (codigo do produto: tocado ou bipado) - vai junto para imprimir na Logistica
+function relatorio(ns) {
+  var rel = { rom: S.romAtual || localStorage.getItem('sep_rom') || '', por: S.nome, em: new Date().toISOString(), peds: {} };
+  ns.forEach(function (n) {
+    var p = S.dados.pedidos.filter(function (x) { return String(x.numero) === String(n); })[0]; if (!p) return;
+    var r = { ok: [], bip: [], falta: [] };
+    (p.itens || []).forEach(function (i, k) {
+      if (S.dados.locais.indexOf(i.local) < 0) return;
+      if (S.ok[n + '|' + k]) { r.ok.push(i.c); if (i.bip) r.bip.push(i.c); } else r.falta.push(i.c);
+    });
+    rel.peds[n] = r;
+  });
+  return rel;
 }
 
 // ------------------------------------------------------------------ ocorrencia
