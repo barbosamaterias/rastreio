@@ -221,17 +221,11 @@ function atualizar(mostrar) {
       var so = [d.local];
       d.locais = so;
       d.pedidos = d.pedidos.filter(function (p) {
-        return (p.itens || []).some(function (i) { return so.indexOf(i.local) >= 0 && (p.separados || []).indexOf(i.local) < 0; });
+        return chaveOutro(p, so) || (p.itens || []).some(function (i) { return so.indexOf(i.local) >= 0 && (p.separados || []).indexOf(i.local) < 0; });
       });
     }
-    // Luiz, 03/12: a Logistica escolhe PARA QUEM manda (rom[local].para). Mandado para outro separador nao aparece
-    // aqui; sem 'para' = todos do local, como antes.
-    var eu = String(S.nome || '').toUpperCase().replace(/\s+/g, ' ').trim();
-    d.pedidos = d.pedidos.filter(function (p) {
-      var k = chaveMand(p, d.locais); if (!k) return true;
-      var para = String(((p.rom || {})[k] || {}).para || '').toUpperCase().replace(/\s+/g, ' ').trim();
-      return !para || para === eu;
-    });
+    // Luiz, 03/12: pedido aberto aparece para TODOS do local; a pessoa escolhida em "Mandar para o app" so decide
+    // de quem e o ROMANEIO (rom[local].para). Romaneio de outro local mandado para mim (Gabriel: Chacara) tambem vem.
     var novos = d.pedidos.filter(function (p) { return mandado(p, d.locais) && !S.vistos[p.numero + '|' + mandado(p, d.locais)]; });
     S.dados = d;
     var existe = {}; d.pedidos.forEach(function (p) { existe[p.numero] = 1; });
@@ -243,10 +237,22 @@ function atualizar(mostrar) {
     if (!S.timer) S.timer = setInterval(function () { atualizar(false); }, 60000);
   }).catch(function () { if (mostrar) toast('Sem internet. Tente de novo.'); });
 }
-function chaveMand(p, locais) {
-  var m = p.mandado || {}, ks = Object.keys(m).filter(function (k) { return k === 'Todos' || locais.indexOf(k) >= 0; });
+function normNome(s) { return String(s || '').toUpperCase().replace(/\s+/g, ' ').trim(); }
+function paraDe(p, k) { return normNome(((p.rom || {})[k] || {}).para); }
+// romaneio de OUTRO local mandado para mim (ex.: Chacara Pocos para o Gabriel, que e da Loja)
+function chaveOutro(p, locais) {
+  var eu = normNome(S.nome), m = p.mandado || {};
+  var ks = Object.keys(m).filter(function (k) { return k !== 'Todos' && locais.indexOf(k) < 0 && paraDe(p, k) && paraDe(p, k) === eu &&
+    (p.itens || []).some(function (i) { return i.local === k && (p.separados || []).indexOf(i.local) < 0; }); });
   return ks.length ? ks[0] : '';
 }
+function chaveMand(p, locais) {
+  var eu = normNome(S.nome), m = p.mandado || {};
+  var ks = Object.keys(m).filter(function (k) { return (k === 'Todos' || locais.indexOf(k) >= 0) && (!paraDe(p, k) || paraDe(p, k) === eu); });
+  return ks.length ? ks[0] : chaveOutro(p, locais);
+}
+// locais dos itens que EU separo neste pedido (romaneio de outro local -> so os itens daquele local)
+function locDe(p) { var d = S.dados, k = chaveOutro(p, d.locais); return k ? [k] : d.locais; }
 function mandado(p, locais) { var k = chaveMand(p, locais); return k ? p.mandado[k] : ''; }
 // romaneio = os pedidos que a logistica mandou juntos (mesmo envio)
 function romDe(p, locais) {
@@ -269,7 +275,7 @@ function quando(id) {   // '2026-12-03 17:40:12' -> '03/12 às 17:40'
   var m = /(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/.exec(String(id || ''));
   return m ? m[3] + '/' + m[2] + ' às ' + m[4] + ':' + m[5] : String(id || '');
 }
-function meusItens(p) { var l = S.dados.locais; return (p.itens || []).filter(function (i) { return l.indexOf(i.local) >= 0; }); }
+function meusItens(p) { var l = locDe(p); return (p.itens || []).filter(function (i) { return l.indexOf(i.local) >= 0; }); }
 function ordenar(peds, d) {
   var ordem = { URGENTE: 0, NORMAL: 1, AGENDADO: 2 };
   // urgente sempre em cima; depois o que a logistica mandou; depois normal / agendado
@@ -375,7 +381,7 @@ function telaManifesto() {
   var h = '<div class="topo"><button class="rec volt" onclick="voltar()">‹ Voltar</button><img src="' + LOGO + '" alt=""><div class="app">ROMANEIO DE SEPARAÇÃO</div></div><div class="wrap">';
   var corpo = '';
   peds.forEach(function (p, ix) {
-    var meus = S.dados.locais;
+    var meus = locDe(p);
     var its = '';
     (p.itens || []).forEach(function (i, k) {
       var seu = meus.indexOf(i.local) >= 0, key = p.numero + '|' + k, ok = !!S.ok[key];
@@ -413,7 +419,7 @@ function conferirPedido(key) {
   // todos os itens seus do pedido conferidos -> marca o pedido como separado
   var n = key.split('|')[0], p = S.dados.pedidos.filter(function (x) { return String(x.numero) === n; })[0];
   if (p) {
-    var todos = (p.itens || []).every(function (i, k) { return S.dados.locais.indexOf(i.local) < 0 || S.ok[n + '|' + k]; });
+    var ml = locDe(p), todos = (p.itens || []).every(function (i, k) { return ml.indexOf(i.local) < 0 || S.ok[n + '|' + k]; });
     if (todos) S.feito[n] = 1; else delete S.feito[n];
   }
   salvar(); var y = window.scrollY; telaManifesto(); window.scrollTo(0, y);
@@ -602,10 +608,17 @@ function gravar() {
     var k = p.itens.indexOf(i); return !S.ok[p.numero + '|' + k]; }); }).length;
   if (!confirm('Gravar ' + ns.length + ' pedido(s) como separado(s)?' + (falta ? '\n\n' + falta + ' pedido(s) com item ainda não conferido.' : ''))) return;
   var rel = relatorio(ns);
-  post({ acao: 'sep_feito', t: S.t, pedidos: ns }).then(function (r) {
+  // romaneio de outro local (Chacara para o Gabriel) grava com o local dele; '' = o local do usuario
+  var grupos = {};
+  ns.forEach(function (n) { var p = pedidoNum(n), k = p ? chaveOutro(p, S.dados.locais) : ''; (grupos[k] = grupos[k] || []).push(n); });
+  Promise.all(Object.keys(grupos).map(function (k) { return post({ acao: 'sep_feito', t: S.t, pedidos: grupos[k], local: k }); })).then(function (rs) {
+    var r = rs.filter(function (x) { return !x.ok; })[0] || rs[0];
     if (!r.ok) { if (r.erro === 'sessao') { telaEntrar(); return; } throw new Error(); }
     // Luiz, 03/12: o romaneio PREENCHIDO (o que conferiu, o que bipou) vai para a Logistica imprimir
-    post({ acao: 'sep_ocorrencia', t: S.t, pedido: ns[0], tipo: 'ROMANEIO_APP', item: rel.rom, descricao: JSON.stringify(rel) }).catch(function () {});
+    Object.keys(grupos).forEach(function (k) {
+      var rk = JSON.parse(JSON.stringify(rel)); rk.peds = {}; grupos[k].forEach(function (n) { if (rel.peds[n]) rk.peds[n] = rel.peds[n]; });
+      post({ acao: 'sep_ocorrencia', t: S.t, pedido: grupos[k][0], tipo: 'ROMANEIO_APP', item: rk.rom, descricao: JSON.stringify(rk), local: k }).catch(function () {});
+    });
     ns.forEach(function (n) {
       delete S.sel[n]; delete S.feito[n];
       Object.keys(S.ok).forEach(function (k) { if (k.split('|')[0] === String(n)) delete S.ok[k]; });
@@ -618,13 +631,14 @@ function gravar() {
 }
 
 // o que foi conferido em cada pedido (codigo do produto: tocado ou bipado) - vai junto para imprimir na Logistica
+function pedidoNum(n) { return S.dados.pedidos.filter(function (x) { return String(x.numero) === String(n); })[0]; }
 function relatorio(ns) {
   var rel = { rom: S.romAtual || localStorage.getItem('sep_rom') || '', por: S.nome, em: new Date().toISOString(), peds: {} };
   ns.forEach(function (n) {
     var p = S.dados.pedidos.filter(function (x) { return String(x.numero) === String(n); })[0]; if (!p) return;
     var r = { ok: [], bip: [], falta: [] };
     (p.itens || []).forEach(function (i, k) {
-      if (S.dados.locais.indexOf(i.local) < 0) return;
+      if (locDe(p).indexOf(i.local) < 0) return;
       if (S.ok[n + '|' + k]) { r.ok.push(i.c); if (i.bip) r.bip.push(i.c); } else r.falta.push(i.c);
     });
     rel.peds[n] = r;
@@ -648,7 +662,7 @@ function ocorrencia(n) {
   $('oc').onclick = function () { f.remove(); };
   $('ob').onclick = function () {
     $('ob').disabled = true;
-    post({ acao: 'sep_ocorrencia', t: S.t, pedido: n, tipo: $('ot').value, item: $('oi').value, descricao: $('od').value.trim() }).then(function (r) {
+    post({ acao: 'sep_ocorrencia', t: S.t, pedido: n, local: chaveOutro(p, S.dados.locais), tipo: $('ot').value, item: $('oi').value, descricao: $('od').value.trim() }).then(function (r) {
       if (!r.ok) throw new Error();
       f.remove(); toast('Ocorrência enviada para a logística e o vendedor.');
     }).catch(function () { $('ob').disabled = false; toast('Sem internet: não enviou. Tente de novo.'); });
