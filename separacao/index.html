@@ -84,6 +84,19 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 .toast { position:fixed; left:50%; bottom:calc(110px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#1F2328; color:#fff;
          padding:11px 16px; border-radius:12px; font-size:14px; z-index:10; max-width:90%; text-align:center; }
 .carreg { text-align:center; color:var(--cz); padding:30px; }
+/* bipar o codigo de barras (Luiz, 03/12) */
+.it .bc { font-size:13px; color:var(--tx); letter-spacing:1px; margin-top:2px; font-variant-numeric:tabular-nums; }
+.bip { font-size:11px; font-weight:700; letter-spacing:.5px; color:var(--az); background:var(--azc); border-radius:6px; padding:1px 6px; margin-left:6px; }
+.it.ok .bip { color:var(--vd); background:var(--vdc); }
+.cam { position:relative; background:#000; border-radius:14px; overflow:hidden; aspect-ratio:4/3; margin:10px 0 12px; }
+.cam video { width:100%; height:100%; object-fit:cover; display:block; }
+.cam .mira { position:absolute; left:10%; right:10%; top:42%; height:16%; border:3px solid rgba(255,255,255,.9); border-radius:10px; box-shadow:0 0 0 999px rgba(0,0,0,.25); }
+.cam .linha { position:absolute; left:12%; right:12%; top:50%; height:2px; background:#FF3B30; }
+.cam .st { position:absolute; left:0; right:0; bottom:8px; text-align:center; color:#fff; font-size:13px; }
+.res { border-radius:12px; padding:12px 14px; font-weight:600; font-size:15px; margin-bottom:10px; display:none; }
+.res.erro { display:block; background:var(--vmc); color:var(--vm); }
+.res.certo { display:block; background:var(--vdc); color:var(--vd); }
+.dig { display:flex; gap:8px; } .dig .campo { margin:0; flex:1; } .dig button { background:var(--az); color:#fff; border-radius:12px; padding:0 16px; font-weight:600; }
 </style>
 </head>
 <body>
@@ -104,8 +117,8 @@ var TESTE = /[?&#]teste/.test(location.href);
 var FICT = { ok: true, nome: 'GABRIEL GERTS', local: 'Chácara Poços', locais: ['Chácara Poços'], em: '', tipos: ['Produto em falta', 'Quantidade menor que o pedido', 'Produto avariado', 'Produto errado no pedido', 'Outros'],
   pedidos: [
     { numero: '900101', cliente: 'Construtora Serra Alta', tipo: 'Entrega', quando: 'Hoje à tarde', endereco: 'Rua dos Ipês, 455 · Jd Quisisana', vendedor: 'Victor', prioridade: 'URGENTE', em_carga: false, separados: [], mandado: { 'Chácara Poços': '2026-12-03 16:40' },
-      itens: [{ c: '5120', n: 'PISO CERAMICO 60X60 BEGE', q: '42', u: 'M2', local: 'Chácara Poços' }, { c: '5121', n: 'ARGAMASSA AC-II 20KG', q: '15', u: 'SC', local: 'Barracão' },
-              { c: '7730', n: 'RODAPE CERAMICO 8X60', q: '30', u: 'PC', local: 'Chácara Poços' }, { c: '1263', n: 'AREIA MEDIA', q: '1', u: 'CM', local: 'Material bruto' }] },
+      itens: [{ c: '5120', n: 'PISO CERAMICO 60X60 BEGE', q: '42', u: 'M2', local: 'Chácara Poços', b: ['7891234567895'], bip: true }, { c: '5121', n: 'ARGAMASSA AC-II 20KG', q: '15', u: 'SC', local: 'Barracão' },
+              { c: '7730', n: 'RODAPE CERAMICO 8X60', q: '30', u: 'PC', local: 'Chácara Poços', b: ['7890000000017'], bip: true }, { c: '1263', n: 'AREIA MEDIA', q: '1', u: 'CM', local: 'Material bruto' }] },
     { numero: '900102', cliente: 'Ana Paula Ribeiro', tipo: 'Retira na expedição', quando: 'Amanhã', endereco: '', vendedor: 'Maicon', prioridade: 'NORMAL', em_carga: false, separados: [], mandado: {},
       itens: [{ c: '8810', n: 'PORCELANATO 80X80 CINZA', q: '25', u: 'M2', local: 'Chácara Poços' }, { c: '880', n: 'TIJOLO 8 FUROS', q: '500', u: 'UN', local: 'Material bruto' }] },
     { numero: '900103', cliente: 'Carlos Eduardo Lima', tipo: 'Entrega', quando: '05/12', endereco: 'Rua Prefeito Chagas, 210 · Centro', vendedor: 'Victor', prioridade: 'AGENDADO', em_carga: false, separados: [], mandado: {},
@@ -244,7 +257,9 @@ function telaManifesto() {
       var seu = meus.indexOf(i.local) >= 0, key = p.numero + '|' + k, ok = !!S.ok[key];
       if (seu) { tot++; if (ok) okT++; }
       its += '<div class="it' + (seu ? '' : ' fora') + (ok && seu ? ' ok' : '') + '"' + (seu ? ' onclick="item(\'' + key + '\')"' : '') + '>' +
-        '<div class="nm">' + esc(i.n) + '<div class="cd">' + esc(i.c) + (seu ? '' : ' · ' + esc(i.local === 'Material bruto' ? 'não separa' : i.local)) + '</div></div>' +
+        '<div class="nm">' + esc(i.n) + (seu && i.bip ? '<span class="bip">' + (ok ? 'BIPADO' : 'BIPAR') + '</span>' : '') +
+        (seu && i.b && i.b.length ? '<div class="bc">▮▯▮ ' + esc(i.b[0]) + '</div>' : '') +
+        '<div class="cd">Cód. ' + esc(i.c) + (seu ? '' : ' · ' + esc(i.local === 'Material bruto' ? 'não separa' : i.local)) + '</div></div>' +
         '<div class="qt">' + esc(i.q) + ' <span class="un">' + esc(i.u) + '</span></div>' + (seu ? '<div class="q2"></div>' : '<div style="width:30px"></div>') + '</div>';
     });
     var feito = !!S.feito[p.numero];
@@ -253,15 +268,24 @@ function telaManifesto() {
       '<div style="margin-top:8px">' + its + '</div><div class="pe"><button class="boc" onclick="ocorrencia(\'' + p.numero + '\')">⚠ Ocorrência</button>' +
       '<button class="bsp' + (feito ? ' on' : '') + '" onclick="pedidoFeito(\'' + p.numero + '\')">' + (feito ? '✓ Pedido separado' : 'Marcar separado') + '</button></div></div>';
   });
-  h += '<h1 style="font-size:20px">' + peds.length + ' pedido(s) · ' + tot + ' item(ns) para separar</h1><p class="sub">Toque em cada item quando pegar. Em cinza: não é da sua separação.</p>' +
+  h += '<h1 style="font-size:20px">' + peds.length + ' pedido(s) · ' + tot + ' item(ns) para separar</h1><p class="sub">Toque em cada item quando pegar. <b>BIPAR</b> = tem que ler o código de barras do produto. Em cinza: não é da sua separação.</p>' +
     '<div class="lbl" style="margin:-6px 2px 12px">' + okT + ' de ' + tot + ' conferidos</div>' + corpo;
   var nF = peds.filter(function (p) { return S.feito[p.numero]; }).length;
   h += '</div><div class="barra"><div class="in"><button class="bt vd" ' + (nF ? '' : 'disabled') + ' onclick="gravar()">' +
     (nF ? 'Gravar ' + nF + ' pedido(s) separado(s)' : 'Marque os pedidos separados') + '</button></div></div>';
   $('app').innerHTML = h;
 }
+function itemDe(key) {
+  var n = key.split('|')[0], p = S.dados.pedidos.filter(function (x) { return String(x.numero) === n; })[0];
+  return p ? p.itens[+key.split('|')[1]] : null;
+}
 function item(key) {
+  var i = itemDe(key);
+  if (!S.ok[key] && i && i.bip) { abrirBipar(key); return; }   // produto com codigo de barras: so marca bipando
   if (S.ok[key]) delete S.ok[key]; else S.ok[key] = 1;
+  conferirPedido(key);
+}
+function conferirPedido(key) {
   // todos os itens seus do pedido conferidos -> marca o pedido como separado
   var n = key.split('|')[0], p = S.dados.pedidos.filter(function (x) { return String(x.numero) === n; })[0];
   if (p) {
@@ -270,7 +294,107 @@ function item(key) {
   }
   salvar(); var y = window.scrollY; telaManifesto(); window.scrollTo(0, y);
 }
-function pedidoFeito(n) { if (S.feito[n]) delete S.feito[n]; else S.feito[n] = 1; salvar(); var y = window.scrollY; telaManifesto(); window.scrollTo(0, y); }
+function pedidoFeito(n) {
+  if (!S.feito[n]) {   // nao deixa dar separado sem bipar os produtos que tem codigo de barras
+    var p = S.dados.pedidos.filter(function (x) { return String(x.numero) === String(n); })[0];
+    var falta = p ? meusItens(p).filter(function (i) { return i.bip && !S.ok[n + '|' + p.itens.indexOf(i)]; }) : [];
+    if (falta.length) { erroSom(); toast('Falta bipar ' + falta.length + ' produto(s) deste pedido. Toque no produto para ler o código.'); return; }
+  }
+  if (S.feito[n]) delete S.feito[n]; else S.feito[n] = 1; salvar(); var y = window.scrollY; telaManifesto(); window.scrollTo(0, y);
+}
+
+// ------------------------------------------------------------------ bipar o codigo de barras (Luiz, 03/12)
+// Le pela camera (Android: leitor do proprio navegador; iPhone: biblioteca ZXing) ou digitando o numero.
+// Codigo de outro produto = avisa e NAO marca.
+var BIP = null;
+function soDig(s) { return String(s || '').replace(/\D/g, '').replace(/^0+/, ''); }
+function abrirBipar(key) {
+  var i = itemDe(key); if (!i) return;
+  var f = document.createElement('div'); f.className = 'fundo'; f.id = 'fbip';
+  f.innerHTML = '<div class="jan"><h2>Bipar o produto</h2><p class="sub" style="margin-bottom:4px"><b>' + esc(i.n) + '</b> · ' + esc(i.q) + ' ' + esc(i.u) + '</p>' +
+    '<div class="bc" style="font-size:15px;letter-spacing:1px">Código de barras: <b>' + esc((i.b || []).join(' / ')) + '</b></div>' +
+    '<div class="cam"><video id="bv" playsinline muted autoplay></video><div class="mira"></div><div class="linha"></div><div class="st" id="bst">Abrindo a câmera…</div></div>' +
+    '<div class="res" id="bres"></div>' +
+    '<label class="lbl">Ou digite o número do código de barras</label><div class="dig"><input id="bd" class="campo" inputmode="numeric" autocomplete="off" placeholder="789…"><button id="bdo">Conferir</button></div>' +
+    '<button class="bt sec" style="margin-top:14px" id="bfe">Fechar</button></div>';
+  document.body.appendChild(f);
+  BIP = { key: key, item: i, ultimo: '', quando: 0, parar: null, fim: false };
+  $('bfe').onclick = fecharBipar;
+  $('bdo').onclick = function () { conferirCodigo($('bd').value, true); };
+  $('bd').addEventListener('keydown', function (e) { if (e.key === 'Enter') conferirCodigo($('bd').value, true); });
+  abrirCamera();
+}
+function fecharBipar() {
+  if (BIP) { BIP.fim = true; try { if (BIP.parar) BIP.parar(); } catch (e) {} }
+  BIP = null; var f = $('fbip'); if (f) f.remove();
+}
+function abrirCamera() {
+  var v = $('bv'), b = BIP;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('bst').textContent = 'Câmera não disponível: digite o número.'; return; }
+  if ('BarcodeDetector' in window) {
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (st) {
+      if (b.fim) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
+      v.srcObject = st; v.play();
+      b.parar = function () { st.getTracks().forEach(function (t) { t.stop(); }); };
+      var det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'itf', 'code_39'] });
+      $('bst').textContent = 'Aponte para o código de barras';
+      (function ler() {
+        if (b.fim) return;
+        det.detect(v).then(function (r) { if (r && r.length) conferirCodigo(r[0].rawValue, false); })
+          .catch(function () {}).then(function () { setTimeout(ler, 200); });
+      })();
+    }).catch(function () { $('bst').textContent = 'Sem permissão da câmera: libere ou digite o número.'; });
+    return;
+  }
+  // iPhone e navegadores sem o leitor: ZXing
+  carregarZXing().then(function () {
+    if (b.fim) return;
+    var r = new ZXing.BrowserMultiFormatReader();
+    b.parar = function () { r.reset(); };
+    $('bst').textContent = 'Aponte para o código de barras';
+    return r.decodeFromConstraints({ video: { facingMode: 'environment' }, audio: false }, v, function (res) {
+      if (res && !b.fim) conferirCodigo(res.getText(), false);
+    });
+  }).catch(function () { if (!b.fim) $('bst').textContent = 'Não abriu a câmera: libere a câmera ou digite o número.'; });
+}
+var ZX = null;
+function carregarZXing() {
+  if (window.ZXing) return Promise.resolve();
+  if (ZX) return ZX;
+  ZX = new Promise(function (ok, erro) {
+    var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+    s.onload = ok; s.onerror = function () { ZX = null; erro(); }; document.head.appendChild(s);
+  });
+  return ZX;
+}
+function conferirCodigo(cod, digitado) {
+  var b = BIP; if (!b) return;
+  var d = soDig(cod); if (!d) return;
+  var agora = Date.now();
+  if (!digitado && d === b.ultimo && agora - b.quando < 2500) return;   // o mesmo codigo lido de novo em seguida
+  b.ultimo = d; b.quando = agora;
+  var certo = (b.item.b || []).some(function (x) { return soDig(x) === d; });
+  if (certo) {
+    S.ok[b.key] = 1; okSom(); fecharBipar(); toast('✓ Conferido: ' + b.item.n); conferirPedido(b.key); return;
+  }
+  // de quem e esse codigo? (outro produto dos pedidos abertos)
+  var de = '';
+  pedidosSel().forEach(function (p) { (p.itens || []).forEach(function (i) { if (!de && (i.b || []).some(function (x) { return soDig(x) === d; })) de = i.n; }); });
+  erroSom();
+  var r = $('bres'); r.className = 'res erro';
+  r.innerHTML = '✖ PRODUTO ERRADO — não separe este.<br><span style="font-weight:400">Leu ' + esc(cod) + (de ? ' = ' + esc(de) : ' (não é deste pedido)') + '</span>';
+  if (digitado) $('bd').select();
+}
+function okSom() { bipe([[1200, 0, 0.12]]); try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) {} }
+function erroSom() { bipe([[220, 0, 0.25], [180, 0.3, 0.35]]); try { if (navigator.vibrate) navigator.vibrate([400, 120, 400]); } catch (e) {} }
+function bipe(notas) {
+  somLiberar(); if (!AC) return;
+  notas.forEach(function (n) {
+    var o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = n[0]; o.connect(g); g.connect(AC.destination);
+    g.gain.setValueAtTime(0.3, AC.currentTime + n[1]); g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + n[1] + n[2]);
+    o.start(AC.currentTime + n[1]); o.stop(AC.currentTime + n[1] + n[2] + 0.01);
+  });
+}
 function gravar() {
   var ns = pedidosSel().filter(function (p) { return S.feito[p.numero]; }).map(function (p) { return p.numero; });
   if (!ns.length) return;
