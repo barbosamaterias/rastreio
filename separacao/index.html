@@ -76,6 +76,9 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 .boc { background:var(--ljc); color:var(--lj); }
 .bsp { background:var(--cf); color:var(--tx); }
 .bsp.on { background:var(--vd); color:#fff; }
+.bft { background:var(--cf); color:var(--tx); flex:0 0 26% !important; }
+.bft.on { background:#e3f1ff; color:#0b5cad; }
+.avfoto { margin-top:10px; padding:9px 11px; border-radius:10px; background:#fff6d6; color:#7a5a00; font-size:14px; font-weight:600; }
 .tag { font-size:12px; color:var(--cz); margin-top:2px; }
 /* janela */
 .fundo { position:fixed; inset:0; background:rgba(15,20,25,.45); display:flex; align-items:flex-end; justify-content:center; z-index:9; }
@@ -125,9 +128,9 @@ var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIM
 var LOGO = 'logo.png';
 var S = { romAtual: localStorage.getItem('sep_rom') || '', t: localStorage.getItem('sep_t') || '', nome: localStorage.getItem('sep_nome') || '', local: localStorage.getItem('sep_local') || '',
           dados: null, sel: lerJ('sep_sel', {}), ok: lerJ('sep_ok', {}), feito: lerJ('sep_feito', {}), tela: 'inicio',
-          vistos: lerJ('sep_vistos', {}), timer: null };
+          vistos: lerJ('sep_vistos', {}), fotos: lerJ('sep_fotos', {}), timer: null };
 function lerJ(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
-function salvar() { ['sel', 'ok', 'feito', 'vistos'].forEach(function (k) { localStorage.setItem('sep_' + k, JSON.stringify(S[k])); }); }
+function salvar() { ['sel', 'ok', 'feito', 'vistos', 'fotos'].forEach(function (k) { localStorage.setItem('sep_' + k, JSON.stringify(S[k])); }); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function $(id) { return document.getElementById(id); }
 function toast(t) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3500); }
@@ -420,10 +423,13 @@ function telaManifesto() {
         '<div class="cd">Cód. ' + esc(i.c) + (seu ? '' : ' · ' + esc(i.local === 'Material bruto' ? 'não separa' : i.local)) + '</div></div>' +
         '<div class="qt">' + esc(i.q) + ' <span class="un">' + esc(i.u) + '</span></div>' + (seu ? '<div class="q2"></div>' : '<div style="width:30px"></div>') + '</div>';
     });
-    var feito = !!S.feito[p.numero];
+    var feito = !!S.feito[p.numero], nf = S.fotos[p.numero] || 0, pf = pedeFoto(p);
     corpo += '<div class="cartao' + (p.prioridade === 'URGENTE' ? ' urg' : '') + '">' + tipoTag(p) + '<div class="mcab"><span class="seq">' + (ix + 1) + '</span><div style="flex:1"><b>Pedido ' + esc(p.numero) + '</b> · ' + esc(p.cliente) +
       infoPed(p) + (p.endereco ? '<div class="tag">' + esc(p.endereco) + '</div>' : '') + '</div></div>' +
-      '<div style="margin-top:8px">' + its + '</div><div class="pe"><button class="boc" onclick="ocorrencia(\'' + p.numero + '\')">⚠ Ocorrência</button>' +
+      '<div style="margin-top:8px">' + its + '</div>' +
+      (pf && !nf ? '<div class="avfoto">📷 Tire foto ' + esc(pf) + ' (mostrando que está sem avaria)</div>' : '') +
+      '<div class="pe"><button class="boc" onclick="ocorrencia(\'' + p.numero + '\')">⚠ Ocorrência</button>' +
+      '<button class="bft' + (nf ? ' on' : '') + '" onclick="tirarFoto(\'' + p.numero + '\')">📷 ' + (nf ? nf + ' foto' + (nf > 1 ? 's' : '') : 'Foto') + '</button>' +
       '<button class="bsp' + (feito ? ' on' : '') + '" onclick="pedidoFeito(\'' + p.numero + '\')">' + (feito ? '✓ Pedido separado' : 'Marcar separado') + '</button></div></div>';
   });
   h += '<h1 style="font-size:20px">' + peds.length + ' pedido(s) · ' + tot + ' item(ns) para separar</h1><p class="sub">Toque em cada item quando pegar. <b>BIPAR</b> = tem que ler o código de barras do produto. Em cinza: não é da sua separação.</p>' +
@@ -648,7 +654,7 @@ function gravar() {
       post({ acao: 'sep_ocorrencia', t: S.t, pedido: grupos[k][0], tipo: 'ROMANEIO_APP', item: rk.rom, descricao: JSON.stringify(rk), local: k }).catch(function () {});
     });
     ns.forEach(function (n) {
-      delete S.sel[n]; delete S.feito[n];
+      delete S.sel[n]; delete S.feito[n]; delete S.fotos[n];
       Object.keys(S.ok).forEach(function (k) { if (k.split('|')[0] === String(n)) delete S.ok[k]; });
     });
     salvar(); toast('Gravado! ' + ns.length + ' pedido(s) separado(s). A logística já vê.');
@@ -672,6 +678,51 @@ function relatorio(ns) {
     rel.peds[n] = r;
   });
   return rel;
+}
+
+// ------------------------------------------------------------------ foto do produto (Luiz, 03/12: piso, lote, bacia...
+// tudo certinho, sem avaria). Vai para o pedido na Logistica, junto das fotos da entrega.
+var FOTO_PAL = [['PISO', 'do piso'], ['PORCELANATO', 'do porcelanato'], ['REVESTIMENTO', 'do revestimento'], ['CERAMIC', 'da cerâmica'],
+  ['RODAPE', 'do rodapé'], ['BACIA', 'da bacia'], ['VASO', 'do vaso'], ['LOUCA', 'da louça'], ['CUBA', 'da cuba'], [' PIA ', 'da pia'],
+  ['GABINETE', 'do gabinete'], ['ESPELHO', 'do espelho'], ['VIDRO', 'do vidro'], ['TANQUE', 'do tanque'], ['LAVATORIO', 'do lavatório']];
+function pedeFoto(p) {
+  var ach = [];
+  meusItens(p).forEach(function (i) {
+    var n = ' ' + semAcento(i.n) + ' ';
+    FOTO_PAL.forEach(function (w) { if (n.indexOf(w[0]) >= 0 && ach.indexOf(w[1]) < 0) ach.push(w[1]); });
+  });
+  return ach.slice(0, 3).join(', ').replace(/, ([^,]*)$/, ' e $1');
+}
+function tirarFoto(n) {
+  var inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment'); inp.multiple = true;
+  inp.onchange = function () { [].forEach.call(inp.files || [], function (f) { enviarFoto(n, f); }); };
+  inp.click();
+}
+// diminui a foto (lado maior 1600 px, jpeg) para subir rapido pelo 4G
+function reduzirFoto(arq) {
+  return new Promise(function (ok, erro) {
+    var url = URL.createObjectURL(arq), im = new Image();
+    im.onload = function () {
+      var z = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * z); c.height = Math.round(im.height * z);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', 0.8).split(',')[1]);
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); erro(); };
+    im.src = url;
+  });
+}
+function enviarFoto(n, arq) {
+  var p = pedidoNum(n);
+  toast('Enviando foto do pedido ' + n + '…');
+  reduzirFoto(arq).then(function (b64) {
+    return post({ acao: 'sep_foto', t: S.t, pedido: n, local: p ? chaveOutro(p, S.dados.locais) : '', img: b64, n: (S.fotos[n] || 0) + 1 });
+  }).then(function (r) {
+    if (!r || !r.ok) { if (r && r.erro === 'sessao') { telaEntrar(); return; } throw new Error(); }
+    S.fotos[n] = (S.fotos[n] || 0) + 1; salvar(); okSom(); toast('✓ Foto enviada (pedido ' + n + ')');
+    if (S.tela === 'manifesto') { var y = window.scrollY; telaManifesto(); window.scrollTo(0, y); }
+  }).catch(function () { erroSom(); toast('Sem internet: a foto não foi. Tire de novo.'); });
 }
 
 // ------------------------------------------------------------------ ocorrencia
