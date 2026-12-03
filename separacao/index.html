@@ -23,8 +23,10 @@ html,body { margin:0; background:#fff; color:var(--tx); font-family:-apple-syste
 body { padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
 button { font:inherit; border:0; cursor:pointer; }
 .topo { background:var(--vm); color:#fff; padding:calc(48px + env(safe-area-inset-top)) 18px 14px; position:relative; text-align:center; }
-.topo img { height:54px; max-width:80%; display:block; margin:0 auto 6px; }
-.topo .app { font-size:12px; letter-spacing:3px; font-weight:700; opacity:.95; }
+.topo img { height:80px; max-width:86%; display:block; margin:0 auto 8px; }
+.topo .app { font-size:18px; letter-spacing:4px; font-weight:800; opacity:1; }
+.ola { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+.ola .dt { text-align:right; color:var(--cz); font-size:14px; font-weight:600; padding-top:8px; white-space:nowrap; }
 .topo .sair { position:absolute; right:12px; top:calc(12px + env(safe-area-inset-top)); background:rgba(255,255,255,.16); color:#fff;
               border-radius:20px; padding:6px 12px; font-size:13px; }
 .topo .rec { position:absolute; left:12px; top:calc(12px + env(safe-area-inset-top)); background:rgba(255,255,255,.16); color:#fff;
@@ -242,7 +244,7 @@ function atualizar(mostrar) {
     salvar();
     // digitando na busca: nao redesenha a tela (o teclado nao fecha); so atualiza o resultado
     if (S.tela === 'inicio' && document.activeElement && document.activeElement.id === 'busca') buscar(S.busca || '');
-    else if (S.tela === 'inicio') telaInicio(); else if (S.tela === 'lista') telaLista(); else if (mostrar) telaManifesto();
+    else if (S.tela === 'inicio') telaInicio(); else if (S.tela === 'lista') telaLista(); else if (S.tela === 'roms') telaRoms(); else if (mostrar) telaManifesto();
     if (!S.timer) S.timer = setInterval(function () { atualizar(false); }, 60000);
   }).catch(function () { if (mostrar) toast('Sem internet. Tente de novo.'); });
 }
@@ -312,22 +314,20 @@ function telaInicio() {
   var d = S.dados, roms = romaneios(), disp = disponiveis();
   var urgD = disp.filter(function (p) { return p.prioridade === 'URGENTE'; }).length;
   var nSel = Object.keys(S.sel).length;
-  var h = topo(true) + '<div class="wrap"><h1>Olá, ' + esc(primeiro(S.nome)) + '</h1><p class="sub">Bora pra separação!</p>' +
-    '<div class="cartao cinza"><div class="lbl">' + esc(hojeTxt()) + '</div><div style="font-size:16px;margin-top:4px">Você separa: <b>' +
-    esc(d.locais.join(' e ')) + '</b></div></div>';
+  // Luiz, 03/12 noite: data ao lado do "Ola" (sem o quadro "Voce separa")
+  var hj = hojeTxt().split(', ');
+  var h = topo(true) + '<div class="wrap"><div class="ola"><div><h1>Olá, ' + esc(primeiro(S.nome)) + '</h1><p class="sub">Bora pra separação!</p></div>' +
+    '<div class="dt">' + esc(hj[0]) + (hj[1] ? '<br>' + esc(hj[1]) : '') + '</div></div>';
   // Luiz, 03/12 noite: busca em cima - numero do pedido ou nome do cliente
   h += '<input id="busca" class="campo" type="search" autocomplete="off" placeholder="🔎 Buscar pedido ou cliente" ' +
     'style="margin:14px 0 0" oninput="buscar(this.value)" value="' + esc(S.busca || '') + '"><div id="resBusca"></div><div id="corpoIni">';
-  h += '<div class="rot">Romaneios enviados · ' + roms.length + '</div>';
+  // Luiz, 03/12 noite: um card so "Romaneios disponiveis"; tocando abre a lista dos romaneios
+  var uR = 0; roms.forEach(function (r) { uR += r.peds.filter(function (p) { return p.prioridade === 'URGENTE'; }).length; });
+  h += '<div class="rot">Romaneios</div>';
   if (!roms.length) h += '<div class="grande rom vaz"><div class="gt">Nenhum romaneio agora</div><div class="gs">Quando a logística mandar, aparece aqui.</div></div>';
-  roms.forEach(function (r, i) {
-    var urg = r.peds.filter(function (p) { return p.prioridade === 'URGENTE'; }).length;
-    var ent = r.peds.filter(function (p) { return /^Entrega/i.test(p.tipo); }).length, ret = r.peds.length - ent;
-    h += '<div class="grande rom" onclick="abrirRomaneio(' + i + ')"><div class="gt">Romaneio ' + esc(quando(r.id)) + '</div>' +
-      '<div class="gs">' + r.peds.length + ' pedido(s)' + (r.por ? ' · mandado por ' + esc(primeiro(r.por)) : '') + '</div>' +
-      '<div class="gs" style="font-size:13px">' + (ent ? ent + ' entrega(s)' : '') + (ent && ret ? ' · ' : '') + (ret ? ret + ' retira(s)' : '') + '</div>' +
-      (urg ? '<span class="urgb" style="margin:8px 0 0">' + urg + ' URGENTE' + (urg > 1 ? 'S' : '') + '</span>' : '') + '<div class="seta">›</div></div>';
-  });
+  else h += '<div class="grande rom" onclick="abrirRoms()"><div class="gt">Romaneios disponíveis</div>' +
+    '<div class="gs">' + roms.length + ' romaneio(s) para separar</div>' +
+    (uR ? '<span class="urgb" style="margin:8px 0 0">' + uR + ' pedido(s) URGENTE' + (uR > 1 ? 'S' : '') + '</span>' : '') + '<div class="seta">›</div></div>';
   // Luiz, 03/12: fora de romaneio dividido em ENTREGA e RETIRA (para ele focar nos retira tambem)
   h += '<div class="rot">Pedidos disponíveis (fora de romaneio)</div>';
   [['ent', 'Pedidos de entrega'], ['ret', 'Pedidos de retira'], ['nl', 'Ainda não liberados']].forEach(function (q) {
@@ -348,6 +348,24 @@ function telaInicio() {
   if (S.busca) buscar(S.busca);
   d.pedidos.forEach(function (p) { var m = mandado(p, d.locais); if (m) S.vistos[p.numero + '|' + m] = 1; });
   salvar();
+}
+function abrirRoms() { telaRoms(); window.scrollTo(0, 0); }
+function telaRoms() {
+  S.tela = 'roms';
+  var roms = romaneios();
+  var h = '<div class="topo"><button class="rec" onclick="telaInicio();window.scrollTo(0,0)">‹ Início</button><img src="' + LOGO + '" alt=""><div class="app">ROMANEIOS DISPONÍVEIS</div></div><div class="wrap">' +
+    '<p class="sub">Romaneios que a logística mandou. Toque no romaneio que você vai separar.</p>';
+  if (!roms.length) h += '<div class="vazio">Nenhum romaneio agora.</div>';
+  roms.forEach(function (r, i) {
+    var urg = r.peds.filter(function (p) { return p.prioridade === 'URGENTE'; }).length;
+    var ent = r.peds.filter(function (p) { return /^Entrega/i.test(p.tipo); }).length, ret = r.peds.length - ent;
+    h += '<div class="grande rom" onclick="abrirRomaneio(' + i + ')"><div class="gt">Romaneio ' + esc(quando(r.id)) + '</div>' +
+      '<div class="gs">' + r.peds.length + ' pedido(s)' + (r.por ? ' · mandado por ' + esc(primeiro(r.por)) : '') + '</div>' +
+      '<div class="gs" style="font-size:13px">' + (ent ? ent + ' entrega(s)' : '') + (ent && ret ? ' · ' : '') + (ret ? ret + ' retira(s)' : '') + '</div>' +
+      (urg ? '<span class="urgb" style="margin:8px 0 0">' + urg + ' URGENTE' + (urg > 1 ? 'S' : '') + '</span>' : '') + '<div class="seta">›</div></div>';
+  });
+  h += '</div>';
+  $('app').innerHTML = h;
 }
 function semAcento(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); }
 function buscar(q) {
@@ -373,7 +391,7 @@ function buscar(q) {
 function abrirRomaneio(i) {
   var r = romaneios()[i]; if (!r) return;
   S.sel = {}; r.peds.forEach(function (p) { S.sel[p.numero] = 1; });   // abre so os pedidos deste romaneio
-  S.origem = 'inicio'; S.romAtual = r.id; localStorage.setItem('sep_rom', r.id);
+  S.origem = 'roms'; S.romAtual = r.id; localStorage.setItem('sep_rom', r.id);
   salvar(); abrirManifesto();
 }
 function grupoTipo(p) { return /^Entrega/i.test(String(p.tipo || '')) ? 'ent' : 'ret'; }
@@ -423,7 +441,7 @@ function tipoTag(p) {
 function abrirPedido(n) { S.sel = {}; S.sel[n] = 1; S.origem = 'lista'; S.romAtual = ''; localStorage.setItem('sep_rom', ''); salvar(); abrirManifesto(); }
 function voltar() {
   S.sel = {}; salvar(); window.scrollTo(0, 0);
-  if (S.origem === 'lista') telaLista(); else telaInicio();
+  if (S.origem === 'lista') telaLista(); else if (S.origem === 'roms' && romaneios().length) telaRoms(); else telaInicio();
 }
 
 // ------------------------------------------------------------------ manifesto
