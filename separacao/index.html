@@ -305,8 +305,10 @@ function liberado(p) { return p.lib !== false; }
 function grupoLista(p) { return liberado(p) ? grupoTipo(p) : 'nl'; }
 // Luiz, 03/12 noite: a data em que o pedido foi feito
 function dataLinha(p) {
-  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(p.data || ''));
-  return m ? '<div class="pdata">📅 Pedido feito em <b>' + m[3] + '/' + m[2] + '/' + m[1] + '</b></div>' : '';
+  var m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(String(p.data || ''));
+  if (!m) return '<div class="pdata">📅 Data do pedido: <b>—</b></div>';
+  return '<div class="pdata">📅 Feito em <b>' + m[3] + '/' + m[2] + '/' + m[1] + '</b>' +
+    (m[4] ? ' às <b>' + m[4] + ':' + m[5] + '</b>' : '') + '</div>';
 }
 function pagLinha(p) {
   return dataLinha(p) + ((p.pag || p.vendedor) ? '<div class="pagl' + (liberado(p) ? '' : ' nao') + '">' + (p.pag ? '💳 ' + esc(p.pag) : '') +
