@@ -248,7 +248,9 @@ function chaveOutro(p, locais) {
 }
 function chaveMand(p, locais) {
   var eu = normNome(S.nome), m = p.mandado || {};
-  var ks = Object.keys(m).filter(function (k) { return (k === 'Todos' || locais.indexOf(k) >= 0) && (!paraDe(p, k) || paraDe(p, k) === eu); });
+  // 'Todos' = o que a Logistica manda sem local = Loja + Barracao (a Chacara tem o romaneio dela, chave 'Chácara Poços')
+  var lb = locais.indexOf('Loja') >= 0 || locais.indexOf('Barracão') >= 0;
+  var ks = Object.keys(m).filter(function (k) { return ((k === 'Todos' && lb) || locais.indexOf(k) >= 0) && (!paraDe(p, k) || paraDe(p, k) === eu); });
   return ks.length ? ks[0] : chaveOutro(p, locais);
 }
 // locais dos itens que EU separo neste pedido (romaneio de outro local -> so os itens daquele local)
