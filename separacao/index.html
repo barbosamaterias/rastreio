@@ -104,6 +104,7 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 .grande.dis { background:#fff; border:2px solid var(--az); color:var(--tx); } .grande.dis.ret { border-color:var(--lj); background:var(--ljc); }
 .grande.dis.ent .gt { color:var(--az); } .grande.dis.ret .gt { color:var(--lj); }
 .grande.dis.nl { border-color:#c9cdd4; background:#f2f3f5; } .grande.dis.nl .gt { color:#b42318; }
+.pdata { font-size:14px; color:#344054; margin-top:4px; }
 .pagl { font-size:14px; color:#1d4d2e; margin-top:4px; font-weight:600; } .pagl.nao { color:#b42318; }
 .naolib { margin-top:10px; padding:10px 12px; border-radius:10px; background:#fde8e7; color:#b42318; font-weight:700; font-size:15px; }
 .naolib span { font-weight:500; font-size:14px; }
@@ -302,9 +303,14 @@ function disponiveis() { var d = S.dados; return d.pedidos.filter(function (p) {
 // receber na entrega/expedicao). Os outros ficam em "Ainda nao liberados": ve o que e, mas nao separa.
 function liberado(p) { return p.lib !== false; }
 function grupoLista(p) { return liberado(p) ? grupoTipo(p) : 'nl'; }
+// Luiz, 03/12 noite: a data em que o pedido foi feito
+function dataLinha(p) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(p.data || ''));
+  return m ? '<div class="pdata">📅 Pedido feito em <b>' + m[3] + '/' + m[2] + '/' + m[1] + '</b></div>' : '';
+}
 function pagLinha(p) {
-  return (p.pag || p.vendedor) ? '<div class="pagl' + (liberado(p) ? '' : ' nao') + '">' + (p.pag ? '💳 ' + esc(p.pag) : '') +
-    (p.pag && p.vendedor ? ' · ' : '') + (p.vendedor ? 'Vendedor: ' + esc(primeiro(p.vendedor)) : '') + '</div>' : '';
+  return dataLinha(p) + ((p.pag || p.vendedor) ? '<div class="pagl' + (liberado(p) ? '' : ' nao') + '">' + (p.pag ? '💳 ' + esc(p.pag) : '') +
+    (p.pag && p.vendedor ? ' · ' : '') + (p.vendedor ? 'Vendedor: ' + esc(primeiro(p.vendedor)) : '') + '</div>' : '');
 }
 function avisoNaoLib(p) {
   return liberado(p) ? '' : '<div class="naolib">⛔ NÃO LIBERADO PARA SEPARAR' + (p.motivo ? '<br><span>' + esc(p.motivo) + '</span>' : '') + '</div>';
@@ -334,7 +340,7 @@ function telaInicio() {
     var ps = disp.filter(function (p) { return grupoLista(p) === q[0]; });
     if (q[0] === 'nl') {
       h += '<div class="grande dis nl" onclick="abrirLista(\'nl\')"><div class="gt">' + q[1] + '</div>' +
-        '<div class="gs">' + ps.length + ' pedido(s) · pagamento ainda não confirmado</div><div class="seta">›</div></div>';
+        '<div class="gs">' + ps.length + ' pedido(s) · com pendência: só ver, não separa</div><div class="seta">›</div></div>';
       return;
     }
     var u = ps.filter(function (p) { return p.prioridade === 'URGENTE'; }).length, ag = ps.filter(function (p) { return p.prioridade === 'AGENDADO'; }).length;
@@ -409,7 +415,7 @@ function telaLista() {
   var nSel = Object.keys(S.sel).length;
   var h = '<div class="topo"><button class="rec" onclick="telaInicio();window.scrollTo(0,0)">‹ Início</button><img src="' + LOGO + '" alt=""><div class="app">' +
     (q === 'ent' ? 'PEDIDOS DE ENTREGA' : q === 'ret' ? 'PEDIDOS DE RETIRA' : 'AINDA NÃO LIBERADOS') + '</div></div><div class="wrap">' +
-    (q === 'nl' ? '<p class="sub"><b>Não separe estes ainda:</b> o pagamento não foi confirmado (Pix/link não pago na Rede, pago na loja sem baixar no caixa ou lançamento errado). Quando liberar, o pedido passa sozinho para Entrega/Retira.</p>'
+    (q === 'nl' ? '<p class="sub"><b>Não separe estes ainda.</b> Você pode abrir e ver o pedido, mas não dá para separar: falta pagamento, tem erro no pedido, a entrega ainda não foi impressa pela Logística ou falta informação da retirada (o motivo está em cada um). Quando liberar, o pedido passa sozinho para Entrega/Retira.</p>'
       : '<p class="sub">Pedidos que não foram em romaneio. Toque no pedido que você vai separar agora.</p>');
   if (!peds.length) h += '<div class="vazio">Nenhum pedido fora de romaneio agora.</div>';
   var grupo = '', titulos = { URGENTE: 'Urgente · hoje / cliente vindo', NORMAL: 'Normal', AGENDADO: 'Dia marcado (mais pra frente)' };
