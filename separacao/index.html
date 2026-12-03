@@ -233,7 +233,9 @@ function atualizar(mostrar) {
     if (novos.length && S.jaCarregou) { tocar(); toast('A logística mandou ' + novos.length + ' pedido(s) para separar'); }
     S.jaCarregou = true;
     salvar();
-    if (S.tela === 'inicio') telaInicio(); else if (S.tela === 'lista') telaLista(); else if (mostrar) telaManifesto();
+    // digitando na busca: nao redesenha a tela (o teclado nao fecha); so atualiza o resultado
+    if (S.tela === 'inicio' && document.activeElement && document.activeElement.id === 'busca') buscar(S.busca || '');
+    else if (S.tela === 'inicio') telaInicio(); else if (S.tela === 'lista') telaLista(); else if (mostrar) telaManifesto();
     if (!S.timer) S.timer = setInterval(function () { atualizar(false); }, 60000);
   }).catch(function () { if (mostrar) toast('Sem internet. Tente de novo.'); });
 }
@@ -295,6 +297,9 @@ function telaInicio() {
   var h = topo(true) + '<div class="wrap"><h1>Olá, ' + esc(primeiro(S.nome)) + '</h1><p class="sub">Bora pra separação!</p>' +
     '<div class="cartao cinza"><div class="lbl">' + esc(hojeTxt()) + '</div><div style="font-size:16px;margin-top:4px">Você separa: <b>' +
     esc(d.locais.join(' e ')) + '</b></div></div>';
+  // Luiz, 03/12 noite: busca em cima - numero do pedido ou nome do cliente
+  h += '<input id="busca" class="campo" type="search" autocomplete="off" placeholder="🔎 Buscar pedido ou cliente" ' +
+    'style="margin:14px 0 0" oninput="buscar(this.value)" value="' + esc(S.busca || '') + '"><div id="resBusca"></div><div id="corpoIni">';
   h += '<div class="rot">Romaneios enviados · ' + roms.length + '</div>';
   if (!roms.length) h += '<div class="grande rom vaz"><div class="gt">Nenhum romaneio agora</div><div class="gs">Quando a logística mandar, aparece aqui.</div></div>';
   roms.forEach(function (r, i) {
@@ -315,10 +320,31 @@ function telaInicio() {
       (u ? '<span class="urgb" style="margin:8px 0 0">' + u + ' URGENTE' + (u > 1 ? 'S' : '') + '</span>' : '') + '<div class="seta">›</div></div>';
   });
   if (nSel) h += '<button class="bt sec" onclick="abrirManifesto()">Continuar a separação (' + nSel + ' pedido(s))</button>';
-  h += '</div>';
+  h += '</div></div>';
   $('app').innerHTML = h;
+  if (S.busca) buscar(S.busca);
   d.pedidos.forEach(function (p) { var m = mandado(p, d.locais); if (m) S.vistos[p.numero + '|' + m] = 1; });
   salvar();
+}
+function semAcento(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); }
+function buscar(q) {
+  S.busca = q;
+  var res = $('resBusca'), corpo = $('corpoIni'); if (!res || !corpo) return;
+  var t = semAcento(q).trim();
+  if (!t) { res.innerHTML = ''; corpo.style.display = ''; return; }
+  corpo.style.display = 'none';
+  var pal = t.split(/\s+/), d = S.dados;
+  var ps = d.pedidos.filter(function (p) { var txt = semAcento(p.numero + ' ' + p.cliente); return pal.every(function (w) { return txt.indexOf(w) >= 0; }); });
+  var h = '<div class="rot">' + ps.length + ' pedido(s) encontrado(s)</div>';
+  if (!ps.length) h += '<div class="vazio">Nenhum pedido com "' + esc(q) + '" para separar.</div>';
+  ordenar(ps, d).forEach(function (p) {
+    var m = mandado(p, d.locais);
+    h += '<div class="cartao ped' + (p.prioridade === 'URGENTE' ? ' urg' : '') + '" onclick="abrirPedido(\'' + p.numero + '\')"><div style="flex:1">' +
+      tipoTag(p) + '<div class="t">Pedido ' + esc(p.numero) + ' · ' + esc(p.cliente) + '</div>' + infoPed(p) + '<div class="chips">' +
+      (p.prioridade === 'URGENTE' ? '' : '<span class="chip ' + esc(p.prioridade) + '">' + esc(p.prioridade) + '</span>') +
+      (m ? '<span class="chip mand">Em romaneio</span>' : '') + '<span class="chip">' + meusItens(p).length + ' item(ns) seus</span></div></div></div>';
+  });
+  res.innerHTML = h;
 }
 function abrirRomaneio(i) {
   var r = romaneios()[i]; if (!r) return;
