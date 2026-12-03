@@ -84,6 +84,19 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 .toast { position:fixed; left:50%; bottom:calc(110px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#1F2328; color:#fff;
          padding:11px 16px; border-radius:12px; font-size:14px; z-index:10; max-width:90%; text-align:center; }
 .carreg { text-align:center; color:var(--cz); padding:30px; }
+/* destaque do tipo e do urgente (Luiz, 03/12) */
+.tipo { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:800; letter-spacing:.6px; padding:5px 10px; border-radius:8px; margin-bottom:6px; }
+.tipo.ent { background:var(--az); color:#fff; } .tipo.exp { background:var(--lj); color:#fff; } .tipo.loj { background:var(--rx); color:#fff; } .tipo.out { background:var(--cf); color:var(--tx); }
+.cartao.urg { border:2px solid var(--vm); box-shadow:0 2px 10px rgba(204,10,30,.15); }
+.urgb { background:var(--vm); color:#fff; font-weight:800; font-size:13px; letter-spacing:1px; border-radius:8px; padding:4px 10px; display:inline-block; margin:0 0 6px 6px; animation:pisca 1.2s infinite; }
+@keyframes pisca { 50% { opacity:.55; } }
+/* tela inicial: dois botoes grandes */
+.grande { position:relative; border-radius:18px; padding:20px 44px 20px 18px; margin-bottom:14px; cursor:pointer; }
+.grande .gt { font-size:19px; font-weight:700; } .grande .gs { font-size:15px; margin-top:4px; opacity:.9; }
+.grande .seta { position:absolute; right:16px; top:50%; transform:translateY(-50%); font-size:34px; font-weight:300; opacity:.8; }
+.grande.rom { background:var(--rx); color:#fff; } .grande.rom.vaz { background:var(--cf); color:var(--cz); }
+.grande.rom .urgb { background:#fff; color:var(--vm); }
+.grande.dis { background:#fff; border:2px solid var(--tx); color:var(--tx); }
 /* bipar o codigo de barras (Luiz, 03/12) */
 .it .bc { font-size:13px; color:var(--tx); letter-spacing:1px; margin-top:2px; font-variant-numeric:tabular-nums; }
 .bip { font-size:11px; font-weight:700; letter-spacing:.5px; color:var(--az); background:var(--azc); border-radius:6px; padding:1px 6px; margin-left:6px; }
@@ -105,7 +118,7 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIMMUMgVPXfPpQd_RYVJ8ig-BKM8I3RWjIa5lWVI/exec';
 var LOGO = 'logo.png';
 var S = { t: localStorage.getItem('sep_t') || '', nome: localStorage.getItem('sep_nome') || '', local: localStorage.getItem('sep_local') || '',
-          dados: null, sel: lerJ('sep_sel', {}), ok: lerJ('sep_ok', {}), feito: lerJ('sep_feito', {}), tela: 'lista',
+          dados: null, sel: lerJ('sep_sel', {}), ok: lerJ('sep_ok', {}), feito: lerJ('sep_feito', {}), tela: 'inicio',
           vistos: lerJ('sep_vistos', {}), timer: null };
 function lerJ(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
 function salvar() { ['sel', 'ok', 'feito', 'vistos'].forEach(function (k) { localStorage.setItem('sep_' + k, JSON.stringify(S[k])); }); }
@@ -178,7 +191,7 @@ function entrar() {
     if (!r.ok) throw new Error(r.erro === 'senha' ? 'Senha errada.' : 'Não consegui entrar.');
     S.t = r.t; S.nome = r.nome; S.local = r.local;
     localStorage.setItem('sep_t', r.t); localStorage.setItem('sep_nome', r.nome); localStorage.setItem('sep_local', r.local);
-    S.tela = 'lista'; atualizar(true);
+    S.tela = 'inicio'; atualizar(true);
   }).catch(function (e) { $('be').disabled = false; $('m').textContent = e.message || 'Sem internet. Tente de novo.'; });
 }
 function sair() {
@@ -201,7 +214,7 @@ function atualizar(mostrar) {
     if (novos.length && S.jaCarregou) { tocar(); toast('A logística mandou ' + novos.length + ' pedido(s) para separar'); }
     S.jaCarregou = true;
     salvar();
-    if (S.tela === 'lista') telaLista(); else if (mostrar) telaManifesto();
+    if (S.tela === 'inicio') telaInicio(); else if (S.tela === 'lista') telaLista(); else if (mostrar) telaManifesto();
     if (!S.timer) S.timer = setInterval(function () { atualizar(false); }, 60000);
   }).catch(function () { if (mostrar) toast('Sem internet. Tente de novo.'); });
 }
@@ -210,25 +223,53 @@ function mandado(p, locais) {
   return ks.length ? m[ks[0]] : '';
 }
 function meusItens(p) { var l = S.dados.locais; return (p.itens || []).filter(function (i) { return l.indexOf(i.local) >= 0; }); }
-function telaLista() {
-  S.tela = 'lista';
-  var d = S.dados, peds = d.pedidos.slice();
+function ordenar(peds, d) {
   var ordem = { URGENTE: 0, NORMAL: 1, AGENDADO: 2 };
-  peds.sort(function (a, b) { return (mandado(b, d.locais) ? 1 : 0) - (mandado(a, d.locais) ? 1 : 0) || (ordem[a.prioridade] || 9) - (ordem[b.prioridade] || 9); });
-  var mand = peds.filter(function (p) { return mandado(p, d.locais); });
+  // urgente sempre em cima; depois o que a logistica mandou; depois normal / agendado
+  return peds.sort(function (a, b) { return (a.prioridade === 'URGENTE' ? 0 : 1) - (b.prioridade === 'URGENTE' ? 0 : 1) ||
+    (mandado(b, d.locais) ? 1 : 0) - (mandado(a, d.locais) ? 1 : 0) || (ordem[a.prioridade] || 9) - (ordem[b.prioridade] || 9); });
+}
+// Luiz, 03/12: tela inicial limpa - so o romaneio que a logistica mandou e "ver pedidos disponiveis"
+function telaInicio() {
+  S.tela = 'inicio';
+  var d = S.dados, mand = d.pedidos.filter(function (p) { return mandado(p, d.locais); });
+  var urgM = mand.filter(function (p) { return p.prioridade === 'URGENTE'; }).length;
+  var urgT = d.pedidos.filter(function (p) { return p.prioridade === 'URGENTE'; }).length;
   var nSel = Object.keys(S.sel).length;
   var h = topo(true) + '<div class="wrap"><h1>Olá, ' + esc(primeiro(S.nome)) + '</h1><p class="sub">Bora pra separação!</p>' +
     '<div class="cartao cinza"><div class="lbl">' + esc(hojeTxt()) + '</div><div style="font-size:16px;margin-top:4px">Você separa: <b>' +
     esc(d.locais.join(' e ')) + '</b></div></div>';
-  if (mand.length) h += '<div class="aviso">📣 A logística mandou ' + mand.length + ' pedido(s) para você separar</div>';
+  h += '<div class="grande rom' + (mand.length ? '' : ' vaz') + '" onclick="abrirRomaneioLog()"><div class="gt">Romaneio de separação</div>' +
+    '<div class="gs">' + (mand.length ? 'A logística mandou ' + mand.length + ' pedido(s) para você' : 'Nenhum romaneio recebido agora') + '</div>' +
+    (urgM ? '<span class="urgb" style="margin:8px 0 0">' + urgM + ' URGENTE' + (urgM > 1 ? 'S' : '') + '</span>' : '') + '<div class="seta">›</div></div>';
+  h += '<div class="grande dis" onclick="telaLista();window.scrollTo(0,0)"><div class="gt">Ver pedidos disponíveis para separar</div>' +
+    '<div class="gs">' + d.pedidos.length + ' pedido(s)' + (urgT ? ' · ' + urgT + ' urgente(s)' : '') + '</div><div class="seta">›</div></div>';
+  if (nSel) h += '<button class="bt sec" onclick="abrirManifesto()">Continuar a separação (' + nSel + ' pedido(s))</button>';
+  h += '</div>';
+  $('app').innerHTML = h;
+  d.pedidos.forEach(function (p) { var m = mandado(p, d.locais); if (m) S.vistos[p.numero + '|' + m] = 1; });
+  salvar();
+}
+function abrirRomaneioLog() {
+  var d = S.dados, mand = d.pedidos.filter(function (p) { return mandado(p, d.locais); });
+  if (!mand.length) { toast('A logística ainda não mandou romaneio. Veja os pedidos disponíveis.'); return; }
+  mand.forEach(function (p) { S.sel[p.numero] = 1; });
+  salvar(); abrirManifesto();
+}
+function telaLista() {
+  S.tela = 'lista';
+  var d = S.dados, peds = ordenar(d.pedidos.slice(), d);
+  var nSel = Object.keys(S.sel).length;
+  var h = '<div class="topo"><button class="rec" onclick="telaInicio();window.scrollTo(0,0)">‹ Início</button><img src="' + LOGO + '" alt=""><div class="app">PEDIDOS DISPONÍVEIS</div></div><div class="wrap">' +
+    '<p class="sub">Marque os pedidos que você vai separar.</p>';
   h += '<div class="rot">Pedidos para separar · ' + peds.length + '</div>';
   if (!peds.length) h += '<div class="vazio">Nenhum pedido para separar agora.<br>Quando a logística mandar, aparece aqui.</div>';
   peds.forEach(function (p) {
     var mi = meusItens(p), m = mandado(p, d.locais);
-    h += '<div class="cartao ped" onclick="marcar(\'' + p.numero + '\')"><div class="ck' + (S.sel[p.numero] ? ' on' : '') + '"></div><div style="flex:1">' +
-      '<div class="t">Pedido ' + esc(p.numero) + ' · ' + esc(p.cliente) + '</div>' +
-      '<div class="d">' + esc(p.tipo) + (p.quando ? ' · ' + esc(p.quando) : '') + '</div><div class="chips">' +
-      '<span class="chip ' + esc(p.prioridade) + '">' + esc(p.prioridade) + '</span>' +
+    h += '<div class="cartao ped' + (p.prioridade === 'URGENTE' ? ' urg' : '') + '" onclick="marcar(\'' + p.numero + '\')"><div class="ck' + (S.sel[p.numero] ? ' on' : '') + '"></div><div style="flex:1">' +
+      tipoTag(p) + '<div class="t">Pedido ' + esc(p.numero) + ' · ' + esc(p.cliente) + '</div>' +
+      '<div class="d">' + (p.quando ? esc(p.quando) : '') + (p.endereco ? (p.quando ? ' · ' : '') + esc(p.endereco) : '') + '</div><div class="chips">' +
+      (p.prioridade === 'URGENTE' ? '' : '<span class="chip ' + esc(p.prioridade) + '">' + esc(p.prioridade) + '</span>') +
       (m ? '<span class="chip mand">Logística mandou</span>' : '') +
       (p.em_carga ? '<span class="chip URGENTE">Já está na carga</span>' : '') +
       '<span class="chip">' + mi.length + ' item(ns) seus</span></div></div></div>';
@@ -239,6 +280,12 @@ function telaLista() {
   d.pedidos.forEach(function (p) { var m = mandado(p, d.locais); if (m) S.vistos[p.numero + '|' + m] = 1; });
   salvar();
 }
+// Luiz, 03/12: destaque grande do tipo (entrega x retira) e do URGENTE
+function tipoTag(p) {
+  var t = String(p.tipo || ''), c = /^Entrega/i.test(t) ? 'ent' : /expedi/i.test(t) ? 'exp' : /loja/i.test(t) ? 'loj' : 'out';
+  var txt = c === 'ent' ? 'ENTREGA' : c === 'exp' ? 'RETIRA NA EXPEDIÇÃO' : c === 'loj' ? 'RETIRA NA LOJA' : esc(t.toUpperCase());
+  return '<div><span class="tipo ' + c + '">' + txt + '</span>' + (p.prioridade === 'URGENTE' ? '<span class="urgb">URGENTE</span>' : '') + '</div>';
+}
 function marcar(n) { if (S.sel[n]) delete S.sel[n]; else S.sel[n] = 1; salvar(); telaLista(); }
 
 // ------------------------------------------------------------------ manifesto
@@ -248,7 +295,7 @@ function telaManifesto() {
   var peds = pedidosSel();
   if (!peds.length) { telaLista(); return; }
   var tot = 0, okT = 0;
-  var h = '<div class="topo"><button class="rec" onclick="telaLista()">‹ Voltar</button><img src="' + LOGO + '" alt=""><div class="app">ROMANEIO DE SEPARAÇÃO</div></div><div class="wrap">';
+  var h = '<div class="topo"><button class="rec" onclick="telaInicio();window.scrollTo(0,0)">‹ Início</button><img src="' + LOGO + '" alt=""><div class="app">ROMANEIO DE SEPARAÇÃO</div></div><div class="wrap">';
   var corpo = '';
   peds.forEach(function (p, ix) {
     var meus = S.dados.locais;
@@ -263,8 +310,8 @@ function telaManifesto() {
         '<div class="qt">' + esc(i.q) + ' <span class="un">' + esc(i.u) + '</span></div>' + (seu ? '<div class="q2"></div>' : '<div style="width:30px"></div>') + '</div>';
     });
     var feito = !!S.feito[p.numero];
-    corpo += '<div class="cartao"><div class="mcab"><span class="seq">' + (ix + 1) + '</span><div style="flex:1"><b>Pedido ' + esc(p.numero) + '</b> · ' + esc(p.cliente) +
-      '<div class="tag">' + esc(p.tipo) + (p.quando ? ' · ' + esc(p.quando) : '') + '</div>' + (p.endereco ? '<div class="tag">' + esc(p.endereco) + '</div>' : '') + '</div></div>' +
+    corpo += '<div class="cartao' + (p.prioridade === 'URGENTE' ? ' urg' : '') + '">' + tipoTag(p) + '<div class="mcab"><span class="seq">' + (ix + 1) + '</span><div style="flex:1"><b>Pedido ' + esc(p.numero) + '</b> · ' + esc(p.cliente) +
+      '<div class="tag">' + (p.quando ? esc(p.quando) : '') + '</div>' + (p.endereco ? '<div class="tag">' + esc(p.endereco) + '</div>' : '') + '</div></div>' +
       '<div style="margin-top:8px">' + its + '</div><div class="pe"><button class="boc" onclick="ocorrencia(\'' + p.numero + '\')">⚠ Ocorrência</button>' +
       '<button class="bsp' + (feito ? ' on' : '') + '" onclick="pedidoFeito(\'' + p.numero + '\')">' + (feito ? '✓ Pedido separado' : 'Marcar separado') + '</button></div></div>';
   });
@@ -409,7 +456,7 @@ function gravar() {
     });
     salvar(); toast('Gravado! ' + ns.length + ' pedido(s) separado(s). A logística já vê.');
     S.dados.pedidos = S.dados.pedidos.filter(function (p) { return ns.indexOf(p.numero) < 0; });
-    pedidosSel().length ? telaManifesto() : telaLista();
+    pedidosSel().length ? telaManifesto() : telaInicio();
     window.scrollTo(0, 0);
   }).catch(function () { toast('Sem internet: não gravou. Tente de novo.'); });
 }
