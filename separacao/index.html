@@ -237,7 +237,11 @@ function atualizar(mostrar) {
     // Luiz, 03/12: pedido aberto aparece para TODOS do local; a pessoa escolhida em "Mandar para o app" so decide
     // de quem e o ROMANEIO (rom[local].para). Romaneio de outro local mandado para mim (Gabriel: Chacara) tambem vem.
     var novos = d.pedidos.filter(function (p) { return mandado(p, d.locais) && !S.vistos[p.numero + '|' + mandado(p, d.locais)]; });
+    // Luiz, 04/12: romaneio aberto e a Logistica liberou (imprimiu) um pedido dele -> atualiza a tela sozinho
+    var libAntes = {}; if (S.dados) S.dados.pedidos.forEach(function (p) { if (S.sel[p.numero]) libAntes[p.numero] = liberado(p); });
     S.dados = d;
+    var liberou = d.pedidos.filter(function (p) { return S.sel[p.numero] && libAntes[p.numero] === false && liberado(p); }).map(function (p) { return p.numero; });
+    var mudouLib = d.pedidos.some(function (p) { return S.sel[p.numero] && (p.numero in libAntes) && libAntes[p.numero] !== liberado(p); });
     var existe = {}; d.pedidos.forEach(function (p) { existe[p.numero] = 1; });
     Object.keys(S.sel).forEach(function (n) { if (!existe[n]) delete S.sel[n]; });
     if (novos.length && S.jaCarregou) { tocar(); toast('A logística mandou ' + novos.length + ' pedido(s) para separar'); }
@@ -245,7 +249,12 @@ function atualizar(mostrar) {
     salvar();
     // digitando na busca: nao redesenha a tela (o teclado nao fecha); so atualiza o resultado
     if (S.tela === 'inicio' && document.activeElement && document.activeElement.id === 'busca') buscar(S.busca || '');
-    else if (S.tela === 'inicio') telaInicio(); else if (S.tela === 'lista') telaLista(); else if (S.tela === 'roms') telaRoms(); else if (mostrar) telaManifesto();
+    else if (S.tela === 'inicio') telaInicio(); else if (S.tela === 'lista') telaLista(); else if (S.tela === 'roms') telaRoms();
+    else if (mostrar) telaManifesto();
+    else if (S.tela === 'manifesto' && mudouLib) {
+      var y = window.scrollY; telaManifesto(); window.scrollTo(0, y);
+      if (liberou.length) { tocar(); toast('Pedido ' + liberou.join(', ') + ' LIBERADO para separar'); }
+    }
     if (!S.timer) S.timer = setInterval(function () { atualizar(false); }, 60000);
   }).catch(function () { if (mostrar) toast('Sem internet. Tente de novo.'); });
 }
