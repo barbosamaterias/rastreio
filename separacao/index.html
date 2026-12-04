@@ -109,6 +109,7 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 .naolib { margin-top:10px; padding:10px 12px; border-radius:10px; background:#fde8e7; color:#b42318; font-weight:700; font-size:15px; }
 .naolib span { font-weight:500; font-size:14px; }
 .info { font-size:14px; color:var(--tx); background:#FFF8D6; border-radius:8px; padding:4px 8px; margin-top:5px; }
+.avlog { font-size:15px; color:#fff; background:#5B3FD9; border-radius:8px; padding:7px 10px; margin-top:6px; line-height:1.3; }
 .rot.ru { color:var(--vm); }
 /* bipar o codigo de barras (Luiz, 03/12) */
 .it .bc { font-size:13px; color:var(--tx); letter-spacing:1px; margin-top:2px; font-variant-numeric:tabular-nums; }
@@ -415,10 +416,14 @@ function grupoTipo(p) { return /^Entrega/i.test(String(p.tipo || '')) ? 'ent' : 
 function abrirLista(q) { S.lista = q; telaLista(); window.scrollTo(0, 0); }
 // o que o vendedor escreveu (quando + observacao): "esta vindo retirar agora", "so no sabado"...
 function infoPed(p) {
-  var q = String(p.quando || '').trim(), o = String(p.obs || '').trim();
+  var q = String(p.quando || '').trim(), o = String(p.obs || '').trim(), lgx = '';
+  // Luiz, 04/12: o aviso da Logistica ("vai retirar no caminhao tal", "fulano vai passar") em destaque proprio
+  var mm = /^📣 LOGÍSTICA: (.*?)(?: · (.*))?$/.exec(o);
+  if (mm) { lgx = mm[1]; o = String(mm[2] || '').trim(); }
   if (o && q && o.toUpperCase().indexOf(q.toUpperCase()) >= 0) q = '';
   if (o && q && q.toUpperCase().indexOf(o.toUpperCase()) >= 0) o = '';
-  return (q ? '<div class="info"><b>' + esc(q) + '</b></div>' : '') + (o ? '<div class="info">' + esc(o) + '</div>' : '');
+  return (lgx ? '<div class="avlog">📣 <b>AVISO DA LOGÍSTICA:</b> ' + esc(lgx) + '</div>' : '') +
+    (q ? '<div class="info"><b>' + esc(q) + '</b></div>' : '') + (o ? '<div class="info">' + esc(o) + '</div>' : '');
 }
 function telaLista() {
   S.tela = 'lista';
