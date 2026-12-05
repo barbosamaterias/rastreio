@@ -108,6 +108,21 @@ h1 { font-size:22px; margin:4px 0 2px; font-weight:700; }
        display:flex; align-items:center; justify-content:center; }
 .pin.ok { background:var(--vd); color:#fff; border-color:var(--vd); }
 .hora { text-align:center; color:var(--cz); font-size:12px; margin:14px 0 6px; }
+/* 05/12 (Luiz): tocar no pedido abre o pedido igual ao app da Separacao */
+.item.tq { cursor:pointer; } .item.tq .c::after { content:' ›'; color:var(--cz); font-weight:400; }
+#ped { position:fixed; inset:0; background:#fff; z-index:20; overflow-y:auto; padding-bottom:calc(30px + env(safe-area-inset-bottom)); }
+.pcard { border:2px solid var(--vm); border-radius:18px; padding:14px 16px; }
+.ptags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+.ptag { font-size:12px; font-weight:800; letter-spacing:1px; text-transform:uppercase; padding:5px 10px; border-radius:8px; color:#fff; background:var(--az); }
+.ptag.ret { background:var(--lj); } .ptag.par { background:#475467; } .ptag.ok { background:var(--vd); } .ptag.vol { background:var(--vm); }
+.pnum { font-size:18px; font-weight:700; } .pnum span { font-weight:400; }
+.pdata { font-size:15px; margin-top:6px; }
+.ppag { font-size:15px; margin-top:4px; color:var(--vd); font-weight:600; } .ppag.nao { color:var(--vm); }
+.pobs { background:#FFF8D6; border-radius:10px; padding:8px 12px; margin-top:8px; font-size:15px; }
+.pend { color:var(--cz); font-size:14px; margin-top:8px; }
+.pit { display:flex; justify-content:space-between; gap:12px; padding:11px 0; border-top:1px solid var(--ln); }
+.pit .n { font-size:15px; } .pit .k { color:var(--cz); font-size:12px; margin-top:2px; }
+.pit .q { font-size:17px; font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums; } .pit .q span { font-size:12px; font-weight:400; color:var(--cz); }
 </style>
 </head>
 <body>
@@ -362,7 +377,7 @@ function atualizarFicha() {
   (c.lista || []).forEach(function (e) {
     var st = String(e.situacao || ''), cls = /entreg/i.test(st) ? 'ok' : (/volt|n[aã]o/i.test(st) ? 'vol' : 'pen');
     if (e.carga !== cg && (c.cargas || []).length > 1) { cg = e.carga; h += '<div class="item" style="font-size:12px;color:var(--cz);font-weight:700">CARGA ' + esc(e.carga) + '</div>'; }
-    h += '<div class="item"><div class="a"><div class="c">' + e.ordem + '. ' + esc(cap(e.cliente)) + '</div><div class="s ' + cls + '">' + esc(st) + '</div></div>' +
+    h += '<div class="item' + (e.ped ? ' tq" onclick="verPedido(\'' + esc(e.numero) + '\',\'' + esc(e.carga_id) + '\')' : '') + '"><div class="a"><div class="c">' + e.ordem + '. ' + esc(cap(e.cliente)) + '</div><div class="s ' + cls + '">' + esc(st) + '</div></div>' +
       '<div class="d">Pedido ' + esc(e.numero) + (e.bairro ? ' · ' + esc(cap(e.bairro)) : '') + ' · ' + rs(e.valor) +
       (e.chegou ? ' · chegou ' + esc(e.chegou) : '') + (e.saiu ? ' · saiu ' + esc(e.saiu) : '') + '</div></div>';
   });
@@ -388,6 +403,38 @@ function atualizarFicha() {
   $('ficha').innerHTML = h;
   if (S.mapa) desenharFicha(c);
 }
+// Luiz, 05/12: tocar no pedido mostra o pedido igual ao da Separacao (data, pagamento, vendedor, itens)
+function verPedido(num, cid) {
+  var c = cam(), e = ((c && c.lista) || []).filter(function (x) { return String(x.numero) === String(num) && String(x.carga_id) === String(cid); })[0];
+  if (!e || !e.ped) return;
+  var p = e.ped, st = String(e.situacao || ''), d = String(p.data || '');
+  var tipo = String(p.tipo || 'Entrega'), ret = /retira/i.test(tipo);
+  var stc = /entreg/i.test(st) ? 'ok' : (/volt|n[aã]o/i.test(st) ? 'vol' : '');
+  var h = '<div class="barra-v"><button onclick="fecharPedido()">‹ Voltar</button><div class="tt">Pedido ' + esc(num) + '</div></div><div class="wrap"><div class="pcard">' +
+    '<div class="ptags"><span class="ptag' + (ret ? ' ret' : '') + '">' + esc(tipo) + '</span>' +
+    (p.parcial ? '<span class="ptag par">Parcial</span>' : '') + (st ? '<span class="ptag ' + stc + '">' + esc(st) + '</span>' : '') + '</div>' +
+    '<div class="pnum">Pedido ' + esc(num) + ' <span>· ' + esc(String(e.cliente || '').toUpperCase()) + '</span></div>' +
+    (d.length >= 10 ? '<div class="pdata">Feito em <b>' + d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) + '</b>' + (d.length >= 16 ? ' às <b>' + d.slice(11, 16) + '</b>' : '') + '</div>' : '') +
+    ((p.pag || p.vendedor) ? '<div class="ppag' + (p.lib === false ? ' nao' : '') + '">' + esc(p.pag || '') + (p.pag && p.vendedor ? ' · ' : '') +
+      (p.vendedor ? 'Vendedor: ' + esc(curto(p.vendedor)) : '') + '</div>' : '') +
+    (p.lib === false && p.motivo ? '<div class="pend" style="color:var(--vm)">' + esc(p.motivo) + '</div>' : '') +
+    ((p.quando || p.obs) ? '<div class="pobs">' + esc([p.quando, p.obs].filter(Boolean).join(' · ')) + '</div>' : '') +
+    (p.endereco ? '<div class="pend">' + esc(p.endereco) + '</div>' : '') +
+    '<div class="pend">Carga ' + esc(e.carga) + ' · entrega ' + esc(e.ordem) + ' · ' + rs(e.valor) +
+      (e.chegou ? ' · chegou ' + esc(e.chegou) : '') + (e.saiu ? ' · saiu ' + esc(e.saiu) : '') + '</div>' +
+    '<div class="rot" style="margin-top:16px">' + (p.itens || []).length + ' item(ns)' + (p.parcial ? ' nesta carga (entrega parcial)' : '') + '</div>';
+  (p.itens || []).forEach(function (i) {
+    h += '<div class="pit"><div><div class="n">' + esc(i.n || ('Produto ' + i.c)) + '</div><div class="k">Cód. ' + esc(i.c) + '</div></div>' +
+      '<div class="q">' + esc(i.q) + ' <span>' + esc(i.u) + '</span></div></div>';
+  });
+  if (!(p.itens || []).length) h += '<div class="vazio" style="padding:18px">Pedido sem itens na Logística.</div>';
+  h += '</div></div>';
+  var f = $('ped');
+  if (!f) { f = document.createElement('div'); f.id = 'ped'; document.body.appendChild(f); history.pushState({ ped: 1 }, ''); }
+  f.innerHTML = h; f.scrollTop = 0;
+}
+function fecharPedido() { var f = $('ped'); if (f) { f.remove(); if (history.state && history.state.ped) history.back(); } }
+window.addEventListener('popstate', function () { var f = $('ped'); if (f) f.remove(); });
 function marcaCam(c, p) {
   var g = gpsTxt(p), cls = g.min > 15 ? 'velho' : (Number(p.vel || 0) > 3 ? '' : 'parado');
   return L.divIcon({ className: '', iconSize: [160, 70], iconAnchor: [80, 50], popupAnchor: [0, -50],
