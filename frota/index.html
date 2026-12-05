@@ -232,8 +232,8 @@ function telaAgora() {
     '<div class="num ok"><div class="v">' + feitas + '<span style="font-size:14px;color:var(--cz)"> / ' + ent + '</span></div><div class="r">entregas feitas</div></div>' +
     '<div class="num"><div class="v">' + falta + '</div><div class="r">faltam</div></div>' +
     '<div class="num"><div class="v">' + n0(km) + '</div><div class="r">km rodados hoje</div></div>' +
-    '<div class="num"><div class="v" style="font-size:16px">' + rs0(tot) + '</div><div class="r">total das cargas</div></div>' +
-    '<div class="num dest"><div class="v" style="font-size:16px">' + rs0(val) + '</div><div class="r">falta entregar (' + n0(kg) + ' kg)</div></div></div>' +
+    '<div class="num"><div class="v" style="font-size:16px">' + rs0(tot) + '</div><div class="r">valor das cargas</div></div>' +
+    '<div class="num dest"><div class="v" style="font-size:16px">' + rs0(val) + '</div><div class="r">valor das entregas que faltam · ' + n0(kg) + ' kg</div></div></div>' +
     '<div class="rot">Caminhões hoje</div>';
   if (!cs.length) h += '<div class="vazio">A Logística ainda não mandou os caminhões.</div>';
   cs.forEach(function (c) {
@@ -250,8 +250,8 @@ function telaAgora() {
         (c.voltaram ? '<span style="color:var(--vm)">voltaram <b>' + c.voltaram + '</b></span>' : '') +
         (c.rotas ? '<span><b>' + c.rotas + '</b> ' + (c.rotas > 1 ? 'rotas' : 'rota') + '</span>' : '') +
         (c.esperando ? '<span style="color:var(--lj)"><b>' + c.esperando + '</b> carga aguardando</span>' : '') + '</div>';
-      if (c.valor_carga) h += '<div class="lin" style="margin-top:6px"><span>Carga <b>' + rs(c.valor_carga) + '</b></span>' +
-        '<span style="color:' + (c.valor_restante ? 'var(--vm)' : 'var(--vd)') + '">falta entregar <b>' + rs(c.valor_restante) + '</b></span></div>' +
+      if (c.valor_carga) h += '<div class="lin" style="margin-top:6px"><span>Valor da carga <b>' + rs(c.valor_carga) + '</b></span>' +
+        '<span style="color:' + (c.valor_restante ? 'var(--vm)' : 'var(--vd)') + '">faltam <b>' + rs(c.valor_restante) + '</b></span></div>' +
         '<div class="lin" style="margin-top:2px;color:var(--cz)"><span>' + n0(c.kg_carga) + ' kg na carga · faltam ' + n0(c.kg_restante) + ' kg</span></div>';
     }
     if (c.km.saida) h += '<div class="lin" style="margin-top:4px;color:var(--cz)"><span>KM inicial ' + n0(c.km.saida) + (c.km.rodado ? ' · rodou ' + n0(c.km.rodado) + ' km' : '') + '</span></div>';
@@ -310,8 +310,10 @@ function atualizarFicha() {
     '<div class="num"><div class="v" style="font-size:17px">' + (k.chegada ? n0(k.chegada) : '—') + '</div><div class="r">KM final</div></div>' +
     '<div class="num"><div class="v">' + (k.rodado ? n0(k.rodado) : (k.gps || '—')) + '</div><div class="r">km rodados' + (!k.rodado && k.gps ? ' (GPS)' : '') + '</div></div>' +
     '</div><div class="nums" style="margin-top:10px">' +
-    '<div class="num"><div class="v" style="font-size:17px">' + rs(c.valor_carga) + '</div><div class="r">total da carga · ' + n0(c.kg_carga) + ' kg</div></div>' +
-    '<div class="num' + (c.valor_restante ? ' dest' : ' ok') + '"><div class="v" style="font-size:17px">' + rs(c.valor_restante) + '</div><div class="r">falta entregar · ' + n0(c.kg_restante) + ' kg</div></div></div>' +
+    '<div class="num"><div class="v" style="font-size:17px">' + rs(c.valor_carga) + '</div><div class="r">valor da carga</div></div>' +
+    '<div class="num"><div class="v" style="font-size:17px">' + n0(c.kg_carga) + ' kg</div><div class="r">peso total da carga</div></div>' +
+    '<div class="num' + (c.valor_restante ? ' dest' : ' ok') + '"><div class="v" style="font-size:17px">' + rs(c.valor_restante) + '</div><div class="r">valor das entregas que faltam</div></div>' +
+    '<div class="num' + (c.kg_restante ? ' dest' : ' ok') + '"><div class="v" style="font-size:17px">' + n0(c.kg_restante) + ' kg</div><div class="r">peso das entregas que faltam</div></div></div>' +
     (c.voltaram ? '<div class="sub" style="margin-top:8px;color:var(--vm)">' + c.voltaram + ' pedido(s) voltaram</div>' : '') +
     (k.km_errado ? '<div class="sub" style="margin-top:6px">Um KM digitado no app parecia errado e ficou de fora.</div>' : '') +
     '<div class="acoes">' + (c.telefone ? '<a href="tel:' + esc(String(c.telefone).replace(/\D/g, '')) + '">Ligar</a>' : '') +
