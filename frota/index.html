@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#CC0A1E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Frota">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../separacao/icone-180.png">
+<link rel="icon" href="../separacao/icone-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<title>Frota · Comercial Barbosa</title>
+<!-- App da FROTA (Luiz, 05/12/2026): caminhoes agora (motorista, entregas, GPS ao vivo, KM, kg e valor que falta,
+     checklists, ocorrencias) e historico por dia/semana/mes de cada caminhao e motorista. Nuvem: script
+     "Rastreio Motoristas Barbosa" (frota_*). A Logistica publica a cada 2 min; o GPS vem ao vivo do app do motorista. -->
+<style>
+:root { --vm:#CC0A1E; --vme:#A50818; --vmc:#FDECEE; --vd:#0F7B45; --vdc:#E8F5EE; --az:#1D4E89; --azc:#EAF1FA;
+        --lj:#B45309; --ljc:#FEF3E7; --tx:#1F2328; --cz:#6E7781; --cf:#F4F5F7; --ln:#E6E8EB; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body { margin:0; background:#fff; color:var(--tx); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; }
+body { padding-bottom:calc(78px + env(safe-area-inset-bottom)); }
+button { font:inherit; border:0; cursor:pointer; }
+.topo { background:var(--vm); color:#fff; padding:calc(44px + env(safe-area-inset-top)) 18px 14px; position:relative; text-align:center; }
+.topo img { height:64px; max-width:80%; display:block; margin:0 auto 6px; }
+.topo .app { font-size:16px; letter-spacing:4px; font-weight:800; }
+.topo .sair, .topo .rec { position:absolute; top:calc(12px + env(safe-area-inset-top)); background:rgba(255,255,255,.16); color:#fff;
+             border-radius:20px; padding:6px 12px; font-size:13px; }
+.topo .sair { right:12px; } .topo .rec { left:12px; }
+.barra-v { background:var(--vm); color:#fff; padding:calc(10px + env(safe-area-inset-top)) 12px 12px; display:flex; align-items:center; gap:10px; position:sticky; top:0; z-index:5; }
+.barra-v button { background:rgba(255,255,255,.16); color:#fff; border-radius:20px; padding:6px 12px; font-size:14px; }
+.barra-v .tt { font-weight:700; font-size:17px; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wrap { padding:16px 16px 0; max-width:680px; margin:0 auto; }
+h1 { font-size:22px; margin:4px 0 2px; font-weight:700; }
+.sub { color:var(--cz); font-size:14px; margin:0 0 12px; }
+.campo { display:block; width:100%; font-size:17px; padding:13px 14px; border-radius:12px; border:0; background:var(--cf); margin:6px 0 14px; color:var(--tx); }
+.lbl { font-size:13px; color:var(--cz); }
+.bt { display:block; width:100%; background:var(--vm); color:#fff; font-size:17px; font-weight:600; padding:15px; border-radius:14px; }
+.bt[disabled] { opacity:.45; }
+.msg { color:var(--vm); font-size:14px; min-height:18px; margin:8px 2px; }
+.rot { font-size:12px; color:var(--cz); letter-spacing:.6px; font-weight:600; text-transform:uppercase; margin:20px 2px 8px; }
+.carreg, .vazio { text-align:center; color:var(--cz); padding:34px 10px; font-size:15px; }
+/* numeros */
+.nums { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+.nums.t3 { grid-template-columns:repeat(3,1fr); }
+.num { background:var(--cf); border-radius:14px; padding:11px 12px; }
+.num .v { font-size:21px; font-weight:700; font-variant-numeric:tabular-nums; }
+.num .r { font-size:12px; color:var(--cz); margin-top:2px; }
+.num.dest { background:var(--vmc); } .num.dest .v { color:var(--vm); }
+.num.ok .v { color:var(--vd); }
+/* caminhoes */
+.cam { border:1px solid var(--ln); border-radius:16px; padding:14px 16px; margin-bottom:12px; cursor:pointer; position:relative; }
+.cam .l1 { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+.cam .nm { font-weight:700; font-size:17px; } .cam .pl { color:var(--cz); font-size:13px; font-weight:600; letter-spacing:.5px; }
+.cam .mo { font-size:15px; margin-top:3px; }
+.sit { font-size:12px; font-weight:700; padding:4px 9px; border-radius:20px; white-space:nowrap; background:var(--cf); color:var(--cz); }
+.sit.rota { background:var(--azc); color:var(--az); } .sit.voltando { background:var(--vdc); color:var(--vd); }
+.sit.aguardando { background:var(--ljc); color:var(--lj); } .sit.terminou { background:var(--vdc); color:var(--vd); }
+.prog { height:6px; border-radius:6px; background:var(--cf); margin:12px 0 8px; overflow:hidden; }
+.prog i { display:block; height:100%; background:var(--vd); border-radius:6px; }
+.lin { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:14px; color:var(--tx); }
+.lin span b { font-variant-numeric:tabular-nums; }
+.gps { font-size:13px; color:var(--cz); margin-top:6px; }
+.gps.vivo { color:var(--vd); } .gps.velho { color:var(--lj); }
+.alerta { font-size:13px; font-weight:600; color:var(--vm); margin-top:6px; }
+.cam.parado { opacity:.6; }
+/* ficha */
+#mapa { height:300px; background:#e9ecef; }
+#mapaTodos { position:fixed; left:0; right:0; top:calc(52px + env(safe-area-inset-top)); bottom:calc(64px + env(safe-area-inset-bottom)); }
+.acoes { display:flex; gap:8px; margin:12px 0 0; }
+.acoes a, .acoes button { flex:1; text-align:center; text-decoration:none; padding:11px 8px; border-radius:12px; font-weight:600; font-size:14px; background:var(--cf); color:var(--tx); }
+.item { padding:11px 0; border-top:1px solid var(--ln); font-size:15px; }
+.item:first-child { border-top:0; }
+.item .a { display:flex; justify-content:space-between; gap:10px; }
+.item .c { font-weight:600; } .item .d { color:var(--cz); font-size:13px; margin-top:2px; }
+.item .s { font-size:12px; font-weight:700; white-space:nowrap; }
+.s.ok { color:var(--vd); } .s.vol { color:var(--vm); } .s.pen { color:var(--az); }
+.cx { border:1px solid var(--ln); border-radius:16px; padding:4px 16px; }
+.pb { color:var(--vm); font-size:14px; margin-top:4px; }
+/* historico */
+.chips { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; margin-bottom:10px; }
+.chips button { flex:none; padding:8px 13px; border-radius:20px; background:var(--cf); color:var(--tx); font-size:14px; font-weight:600; }
+.chips button.on { background:var(--tx); color:#fff; }
+/* abas de baixo */
+.abas { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--ln); display:flex;
+        padding:6px 8px calc(6px + env(safe-area-inset-bottom)); z-index:6; }
+.abas button { flex:1; background:none; padding:9px 4px; font-size:14px; font-weight:600; color:var(--cz); border-radius:12px; }
+.abas button.on { color:var(--vm); background:var(--vmc); }
+.tagm { background:var(--vm); color:#fff; font-weight:700; border-radius:6px; padding:2px 6px; font-size:12px; white-space:nowrap;
+        border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.35); }
+.tagm.parado { background:#475467; } .tagm.velho { background:var(--lj); }
+.pin { background:#fff; color:var(--az); border:2px solid var(--az); border-radius:50%; width:24px; height:24px; font-size:12px; font-weight:700;
+       display:flex; align-items:center; justify-content:center; }
+.pin.ok { background:var(--vd); color:#fff; border-color:var(--vd); }
+.hora { text-align:center; color:var(--cz); font-size:12px; margin:14px 0 6px; }
+</style>
+</head>
+<body>
+<div id="app"><div class="carreg">Carregando…</div></div>
+<script>
+var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIMMUMgVPXfPpQd_RYVJ8ig-BKM8I3RWjIa5lWVI/exec';
+var TESTE = /[?&#]teste/.test(location.href);     // ?teste = dados de exemplo (arquivo teste_dados.json ao lado), nada vai a nuvem
+var S = { t: localStorage.getItem('fro_t') || '', nome: localStorage.getItem('fro_nome') || '', aba: 'agora',
+          dados: null, hist: null, histEm: 0, per: 'hoje', ver: 'todos|', placa: '', timer: null, mapa: null, mapaT: null, marcas: {} };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function $(id) { return document.getElementById(id); }
+function n0(v) { return Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 }); }
+function n1(v) { return Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 }); }
+function rs(v) { return 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function rs0(v) { return 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 }); }
+function cap(n) { return String(n || '').toLowerCase().replace(/(^|\s)\S/g, function (x) { return x.toUpperCase(); }); }
+function curto(n) { var p = String(n || '').split(' '); return cap(p[0] + (p.length > 1 ? ' ' + p[p.length - 1] : '')); }
+function dataBR(s) { s = String(s || ''); return s.length >= 10 ? s.slice(8, 10) + '/' + s.slice(5, 7) : s; }
+function hm(s) { s = String(s || ''); return s.length >= 16 ? s.slice(11, 16) : ''; }
+var TESTE_DADOS = null;
+function testeDados() {
+  if (TESTE_DADOS) return Promise.resolve(TESTE_DADOS);
+  return fetch('teste_dados.json').then(function (r) { return r.json(); }).then(function (d) { TESTE_DADOS = d; return d; });
+}
+function get(q) {
+  if (TESTE) {
+    if (q.api === 'frota_nomes') return Promise.resolve({ ok: true, nomes: ['Luiz', 'Victor', 'Willian'] });
+    if (q.api === 'frota_sal') return Promise.resolve({ ok: true, sal: '00' });
+    return testeDados().then(function (d) {
+      if (q.api === 'frota_hist') return { ok: true, historico: d.historico };
+      if (q.api === 'frota_carga') return { ok: true, entregas: [], trilha: [], pos: null };
+      return { ok: true, nome: 'Luiz', em: new Date().toISOString(), loja: { lat: -21.788, lng: -46.561 }, caminhoes: d.agora };
+    });
+  }
+  return fetch(API + '?' + new URLSearchParams(q).toString()).then(function (r) { return r.json(); });
+}
+function post(o) {
+  if (TESTE) return Promise.resolve({ ok: true, t: 'teste', nome: o.nome });
+  return fetch(API, { method: 'POST', body: JSON.stringify(o) }).then(function (r) { return r.json(); });
+}
+
+// ------------------------------------------------------------------ entrar
+function hexBytes(h) { var a = new Uint8Array(h.length / 2); for (var i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
+function bytesHex(b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+function pbkdf2(senha, sal) {
+  var enc = new TextEncoder();
+  return crypto.subtle.importKey('raw', enc.encode(senha), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+    return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: hexBytes(sal), iterations: 200000, hash: 'SHA-256' }, k, 256);
+  }).then(bytesHex);
+}
+function telaEntrar() {
+  parar();
+  $('app').innerHTML = '<div class="topo"><img src="../separacao/logo.png" alt="Comercial Barbosa"><div class="app">FROTA</div></div>' +
+    '<div class="wrap"><h1>Entrar</h1><p class="sub">Mesmo usuário e senha dos programas da loja.</p>' +
+    '<label class="lbl">Usuário</label><select id="u" class="campo"><option value="">Carregando…</option></select>' +
+    '<label class="lbl">Senha</label><input id="s" class="campo" type="password" autocomplete="current-password">' +
+    '<button class="bt" id="be" onclick="entrar()">Entrar</button><div class="msg" id="m"></div></div>';
+  get({ api: 'frota_nomes' }).then(function (d) {
+    $('u').innerHTML = '<option value="">Escolha o seu nome</option>' + ((d && d.nomes) || []).map(function (n) {
+      return '<option' + (n === S.nome ? ' selected' : '') + '>' + esc(n) + '</option>';
+    }).join('');
+  }).catch(function () { $('m').textContent = 'Sem internet. Tente de novo.'; });
+  $('s').addEventListener('keydown', function (e) { if (e.key === 'Enter') entrar(); });
+}
+function entrar() {
+  var nome = $('u').value, senha = $('s').value.replace(/\s+/g, '');
+  if (!nome) { $('m').textContent = 'Escolha o seu nome.'; return; }
+  if (!senha) { $('m').textContent = 'Digite a senha.'; return; }
+  $('be').disabled = true; $('m').textContent = 'Entrando…';
+  get({ api: 'frota_sal', nome: nome }).then(function (d) {
+    if (!d.ok) throw new Error('Usuário não encontrado.');
+    return pbkdf2(senha, d.sal);
+  }).then(function (h) { return post({ acao: 'frota_login', nome: nome, h: h }); }).then(function (r) {
+    if (!r.ok) throw new Error(r.erro === 'senha' ? 'Senha errada.' : 'Não consegui entrar.');
+    S.t = r.t; S.nome = r.nome;
+    localStorage.setItem('fro_t', r.t); localStorage.setItem('fro_nome', r.nome);
+    S.aba = 'agora'; buscar(true);
+  }).catch(function (e) { $('be').disabled = false; $('m').textContent = e.message || 'Sem internet. Tente de novo.'; });
+}
+function sair() {
+  if (!confirm('Sair do app?')) return;
+  localStorage.removeItem('fro_t'); S.t = ''; telaEntrar();
+}
+
+// ------------------------------------------------------------------ dados (a cada 20 s)
+function parar() { if (S.timer) clearInterval(S.timer); S.timer = null; }
+function buscar(mostrar) {
+  if (!S.t) { telaEntrar(); return; }
+  if (mostrar && !S.dados) $('app').innerHTML = '<div class="carreg">Buscando os caminhões…</div>';
+  if (!S.timer) S.timer = setInterval(function () { buscar(false); }, 20000);
+  return get({ api: 'frota_dados', t: S.t }).then(function (d) {
+    if (!d.ok) { if (d.erro === 'sessao') { S.t = ''; localStorage.removeItem('fro_t'); telaEntrar(); } return; }
+    S.dados = d;
+    if (S.aba === 'agora' && !S.placa) telaAgora();
+    else if (S.placa) atualizarFicha();
+    else if (S.aba === 'mapa') desenharTodos();
+  }).catch(function () { if (mostrar && !S.dados) $('app').innerHTML = '<div class="carreg">Sem internet. <a href="#" onclick="buscar(true);return false">Tentar de novo</a></div>'; });
+}
+function abas() {
+  return '<div class="abas">' + [['agora', 'Caminhões'], ['mapa', 'Mapa'], ['hist', 'Histórico']].map(function (a) {
+    return '<button class="' + (S.aba === a[0] && !S.placa ? 'on' : '') + '" onclick="irAba(\'' + a[0] + '\')">' + a[1] + '</button>';
+  }).join('') + '</div>';
+}
+function irAba(a) {
+  S.aba = a; S.placa = ''; fecharMapas(); window.scrollTo(0, 0);
+  if (a === 'agora') telaAgora(); else if (a === 'mapa') telaMapa(); else telaHist();
+}
+function minutos(iso) { return iso ? Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000)) : null; }
+function gpsTxt(p) {
+  if (!p) return { cls: '', t: 'Sem GPS hoje' };
+  var m = minutos(p.em), qd = m <= 1 ? 'agora' : (m < 60 ? 'há ' + m + ' min' : (m < 1440 ? 'há ' + Math.floor(m / 60) + ' h' : 'há ' + Math.floor(m / 1440) + ' dia(s)'));
+  var vel = Number(p.vel || 0) > 3 ? ' · ' + Math.round(p.vel) + ' km/h' : ' · parado';
+  return { cls: m <= 10 ? 'vivo' : (m <= 60 ? 'velho' : ''), t: 'GPS ' + qd + (m <= 60 ? vel : ''), min: m };
+}
+function cams() { return (S.dados && S.dados.caminhoes) || []; }
+
+// ------------------------------------------------------------------ CAMINHOES AGORA
+function telaAgora() {
+  var cs = cams(), rota = 0, ent = 0, feitas = 0, falta = 0, km = 0, kg = 0, val = 0;
+  cs.forEach(function (c) {
+    if (c.sit === 'rota' || c.sit === 'voltando') rota++;
+    ent += c.entregas; feitas += c.entregues; falta += c.restantes; km += Number(c.km.rodado || 0);
+    kg += c.kg_restante; val += c.valor_restante;
+  });
+  var h = '<div class="topo"><button class="rec" onclick="buscar(true)">Atualizar</button><button class="sair" onclick="sair()">Sair</button>' +
+    '<img src="../separacao/logo.png" alt="Comercial Barbosa"><div class="app">FROTA</div></div><div class="wrap">' +
+    '<div class="nums t3"><div class="num dest"><div class="v">' + rota + '</div><div class="r">na rua</div></div>' +
+    '<div class="num ok"><div class="v">' + feitas + '<span style="font-size:14px;color:var(--cz)"> / ' + ent + '</span></div><div class="r">entregas feitas</div></div>' +
+    '<div class="num"><div class="v">' + falta + '</div><div class="r">faltam</div></div>' +
+    '<div class="num"><div class="v">' + n0(km) + '</div><div class="r">km rodados hoje</div></div>' +
+    '<div class="num"><div class="v">' + n0(kg) + '</div><div class="r">kg na rua</div></div>' +
+    '<div class="num"><div class="v" style="font-size:17px">' + rs0(val) + '</div><div class="r">na rua</div></div></div>' +
+    '<div class="rot">Caminhões hoje</div>';
+  if (!cs.length) h += '<div class="vazio">A Logística ainda não mandou os caminhões.</div>';
+  cs.forEach(function (c) {
+    var g = gpsTxt(c.pos), pc = c.entregas ? Math.round(100 * (c.entregues + c.voltaram) / c.entregas) : 0;
+    var pb = (c.checklists || []).filter(function (k) { return k.aberto; }).length, oc = (c.ocorrencias || []).filter(function (o) { return o.situacao === 'aberta'; }).length;
+    h += '<div class="cam' + (c.sit === 'sem' ? ' parado' : '') + '" onclick="abrir(\'' + c.placa + '\')"><div class="l1"><div>' +
+      '<div class="nm">' + esc(cap(c.apelido) || c.placa) + ' <span class="pl">' + esc(c.placa) + '</span></div>' +
+      '<div class="mo">' + esc(cap(c.motorista) || 'Sem motorista') + '</div></div>' +
+      '<span class="sit ' + c.sit + '">' + esc(c.situacao) + '</span></div>';
+    if (c.entregas || c.esperando) {
+      h += '<div class="prog"><i style="width:' + pc + '%"></i></div><div class="lin">' +
+        '<span><b>' + c.entregues + '</b> de <b>' + c.entregas + '</b> entregas</span>' +
+        (c.restantes ? '<span>faltam <b>' + c.restantes + '</b></span>' : '') +
+        (c.voltaram ? '<span style="color:var(--vm)">voltaram <b>' + c.voltaram + '</b></span>' : '') +
+        (c.rotas ? '<span><b>' + c.rotas + '</b> ' + (c.rotas > 1 ? 'rotas' : 'rota') + '</span>' : '') +
+        (c.esperando ? '<span style="color:var(--lj)"><b>' + c.esperando + '</b> carga aguardando</span>' : '') + '</div>';
+      if (c.restantes) h += '<div class="lin" style="margin-top:4px;color:var(--cz)"><span>' + n0(c.kg_restante) + ' kg · ' + rs0(c.valor_restante) + ' na carga</span></div>';
+    }
+    if (c.km.saida) h += '<div class="lin" style="margin-top:4px;color:var(--cz)"><span>KM inicial ' + n0(c.km.saida) + (c.km.rodado ? ' · rodou ' + n0(c.km.rodado) + ' km' : '') + '</span></div>';
+    if (c.motorista) h += '<div class="gps ' + g.cls + '">' + g.t + '</div>';
+    if (pb || oc) h += '<div class="alerta">' + (pb ? pb + ' problema(s) no checklist' : '') + (pb && oc ? ' · ' : '') + (oc ? oc + ' ocorrência(s) aberta(s)' : '') + '</div>';
+    h += '</div>';
+  });
+  h += '<div class="hora">Logística atualizou às ' + hm(S.dados && S.dados.em) + ' · GPS ao vivo a cada 20 s</div></div>' + abas();
+  $('app').innerHTML = h;
+}
+
+// ------------------------------------------------------------------ FICHA DO CAMINHAO
+function abrir(placa) { S.placa = placa; window.scrollTo(0, 0); telaFicha(); }
+function cam() { return cams().filter(function (c) { return c.placa === S.placa; })[0]; }
+function cargaDoMapa(c) {
+  var em = (c.cargas || []).filter(function (x) { return x.situacao === 'em_rota'; });
+  var x = em[em.length - 1] || (c.cargas || []).filter(function (x) { return x.situacao !== 'montando'; }).slice(-1)[0];
+  return x ? x.id : '';
+}
+function telaFicha() {
+  var c = cam();
+  if (!c) { irAba('agora'); return; }
+  fecharMapas();
+  var k = c.km || {}, h = '<div class="barra-v"><button onclick="irAba(\'agora\')">‹ Voltar</button><div class="tt">' + esc(cap(c.apelido) || c.placa) + ' · ' + esc(c.placa) + '</div></div>' +
+    '<div id="mapa"></div><div class="wrap" id="ficha"></div>' + abas();
+  $('app').innerHTML = h;
+  S.mapa = L.map('mapa', { zoomControl: false, attributionControl: false });
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(S.mapa);
+  var lj = (S.dados && S.dados.loja) || { lat: -21.788, lng: -46.561 };
+  S.mapa.setView([lj.lat, lj.lng], 13);
+  L.circleMarker([lj.lat, lj.lng], { radius: 7, color: '#CC0A1E', fillOpacity: 1 }).addTo(S.mapa).bindTooltip('Loja');
+  S.camadas = L.layerGroup().addTo(S.mapa); S.primeiroZoom = true;
+  atualizarFicha();
+}
+function atualizarFicha() {
+  var c = cam();
+  if (!c || !$('ficha')) return;
+  var k = c.km || {}, g = gpsTxt(c.pos);
+  var h = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div style="font-size:18px;font-weight:700">' +
+    esc(cap(c.motorista) || 'Sem motorista') + '</div>' + (c.ajudantes && c.ajudantes.length ? '<div class="sub" style="margin:0">Ajudante: ' + esc(c.ajudantes.map(cap).join(', ')) + '</div>' : '') +
+    '</div><span class="sit ' + c.sit + '">' + esc(c.situacao) + '</span></div>' +
+    '<div class="gps ' + g.cls + '" style="margin-bottom:12px">' + g.t + '</div>' +
+    '<div class="nums t3">' +
+    '<div class="num ok"><div class="v">' + c.entregues + '<span style="font-size:14px;color:var(--cz)"> / ' + c.entregas + '</span></div><div class="r">entregas feitas</div></div>' +
+    '<div class="num' + (c.restantes ? ' dest' : '') + '"><div class="v">' + c.restantes + '</div><div class="r">faltam</div></div>' +
+    '<div class="num"><div class="v">' + c.rotas + '</div><div class="r">rotas hoje</div></div>' +
+    '<div class="num"><div class="v" style="font-size:17px">' + (k.saida ? n0(k.saida) : '—') + '</div><div class="r">KM inicial</div></div>' +
+    '<div class="num"><div class="v" style="font-size:17px">' + (k.chegada ? n0(k.chegada) : '—') + '</div><div class="r">KM final</div></div>' +
+    '<div class="num"><div class="v">' + (k.rodado ? n0(k.rodado) : (k.gps || '—')) + '</div><div class="r">km rodados' + (!k.rodado && k.gps ? ' (GPS)' : '') + '</div></div>' +
+    '<div class="num"><div class="v">' + n0(c.kg_restante) + '</div><div class="r">kg na carga</div></div>' +
+    '<div class="num"><div class="v" style="font-size:16px">' + rs0(c.valor_restante) + '</div><div class="r">valor na carga</div></div>' +
+    '<div class="num"><div class="v">' + c.voltaram + '</div><div class="r">voltaram</div></div></div>' +
+    (k.km_errado ? '<div class="sub" style="margin-top:6px">Um KM digitado no app parecia errado e ficou de fora.</div>' : '') +
+    '<div class="acoes">' + (c.telefone ? '<a href="tel:' + esc(String(c.telefone).replace(/\D/g, '')) + '">Ligar</a>' : '') +
+    (c.pos ? '<a target="_blank" href="https://www.google.com/maps?q=' + c.pos.lat + ',' + c.pos.lng + '">Google Maps</a>' : '') +
+    '<button onclick="verHist(\'caminhao|' + c.placa + '\')">Histórico</button></div>';
+  // entregas
+  h += '<div class="rot">Entregas de hoje</div><div class="cx">';
+  if (!(c.lista || []).length) h += '<div class="vazio" style="padding:18px">Nenhuma entrega hoje.</div>';
+  var cg = '';
+  (c.lista || []).forEach(function (e) {
+    var st = String(e.situacao || ''), cls = /entreg/i.test(st) ? 'ok' : (/volt|n[aã]o/i.test(st) ? 'vol' : 'pen');
+    if (e.carga !== cg && (c.cargas || []).length > 1) { cg = e.carga; h += '<div class="item" style="font-size:12px;color:var(--cz);font-weight:700">CARGA ' + esc(e.carga) + '</div>'; }
+    h += '<div class="item"><div class="a"><div class="c">' + e.ordem + '. ' + esc(cap(e.cliente)) + '</div><div class="s ' + cls + '">' + esc(st) + '</div></div>' +
+      '<div class="d">Pedido ' + esc(e.numero) + (e.bairro ? ' · ' + esc(cap(e.bairro)) : '') + ' · ' + rs(e.valor) +
+      (e.chegou ? ' · chegou ' + esc(e.chegou) : '') + (e.saiu ? ' · saiu ' + esc(e.saiu) : '') + '</div></div>';
+  });
+  h += '</div>';
+  // checklists
+  h += '<div class="rot">Checklists de hoje</div><div class="cx">';
+  if (!(c.checklists || []).length) h += '<div class="vazio" style="padding:18px">Nenhum checklist hoje.</div>';
+  (c.checklists || []).forEach(function (x) {
+    h += '<div class="item"><div class="a"><div class="c">' + (x.tipo === 'fim' ? 'Chegada' : 'Saída') + ' · ' + hm(x.em) + '</div><div class="s ' + (x.problemas.length ? (x.aberto ? 'vol' : 'ok') : 'ok') + '">' +
+      (x.problemas.length ? (x.aberto ? 'Problema aberto' : 'Resolvido') : 'Tudo certo') + '</div></div>' +
+      '<div class="d">' + esc(cap(x.motorista)) + (x.km ? ' · KM ' + esc(x.km) : '') + '</div>' +
+      x.problemas.map(function (p) { return '<div class="pb">' + esc(p) + '</div>'; }).join('') + '</div>';
+  });
+  h += '</div>';
+  // ocorrencias
+  h += '<div class="rot">Ocorrências de hoje</div><div class="cx">';
+  if (!(c.ocorrencias || []).length) h += '<div class="vazio" style="padding:18px">Nenhuma ocorrência hoje.</div>';
+  (c.ocorrencias || []).forEach(function (o) {
+    h += '<div class="item"><div class="a"><div class="c">' + esc(o.tipo) + '</div><div class="s ' + (o.situacao === 'aberta' ? 'vol' : 'ok') + '">' + esc(o.situacao) + '</div></div>' +
+      '<div class="d">' + (o.pedido ? 'Pedido ' + esc(o.pedido) + ' · ' : '') + hm(o.em) + '</div>' + (o.descricao ? '<div class="d" style="color:var(--tx)">' + esc(o.descricao) + '</div>' : '') + '</div>';
+  });
+  h += '</div><div class="hora">Atualiza sozinho a cada 20 s</div>';
+  $('ficha').innerHTML = h;
+  desenharFicha(c);
+}
+function marcaCam(c, p) {
+  var g = gpsTxt(p), cls = g.min > 15 ? 'velho' : (Number(p.vel || 0) > 3 ? '' : 'parado');
+  return L.divIcon({ html: '<div class="tagm ' + cls + '">' + esc((cap(c.apelido) || c.placa).split(' ')[0]) + (c.motorista ? ' · ' + esc(curto(c.motorista).split(' ')[0]) : '') + '</div>', className: '', iconSize: null });
+}
+function desenharFicha(c) {
+  if (!S.mapa) return;
+  var cid = cargaDoMapa(c);
+  var pr = cid ? get({ api: 'frota_carga', t: S.t, carga: cid }) : Promise.resolve(null);
+  pr.then(function (d) {
+    if (!S.mapa || S.placa !== c.placa) return;
+    S.camadas.clearLayers();
+    var pts = [];
+    if (d && d.trilha && d.trilha.length > 1) {
+      var lin = d.trilha.map(function (x) { return [x[0], x[1]]; });
+      L.polyline(lin, { color: '#1D4E89', weight: 4, opacity: .7, dashArray: '6 8' }).addTo(S.camadas);
+      pts = pts.concat(lin);
+    }
+    ((d && d.entregas) || []).forEach(function (e) {
+      if (e.lat == null || e.lng == null) return;
+      var ok = e.status === 'entregue';
+      L.marker([e.lat, e.lng], { icon: L.divIcon({ html: '<div class="pin' + (ok ? ' ok' : '') + '">' + e.ordem + '</div>', className: '', iconSize: [24, 24] }) })
+        .addTo(S.camadas).bindPopup('<b>' + esc(e.ordem + '. ' + cap(e.cliente)) + '</b><br>' + esc(cap(e.bairro || '')) + '<br>' + (ok ? 'Entregue ' + hm(e.entregue_em) : 'A entregar'));
+      pts.push([e.lat, e.lng]);
+    });
+    var p = (d && d.pos && d.pos.lat && (!c.pos || new Date(d.pos.em) >= new Date(c.pos.em))) ? d.pos : c.pos;
+    if (p && p.lat) {
+      L.marker([p.lat, p.lng], { icon: marcaCam(c, p), zIndexOffset: 1000 }).addTo(S.camadas).bindPopup(esc(gpsTxt(p).t));
+      pts.push([p.lat, p.lng]);
+    }
+    if (S.primeiroZoom && pts.length) {
+      S.primeiroZoom = false;
+      if (pts.length === 1) S.mapa.setView(pts[0], 15); else S.mapa.fitBounds(L.latLngBounds(pts).pad(0.15));
+    }
+  }).catch(function () {});
+}
+function fecharMapas() {
+  if (S.mapa) { S.mapa.remove(); S.mapa = null; }
+  if (S.mapaT) { S.mapaT.remove(); S.mapaT = null; S.marcas = {}; }
+}
+
+// ------------------------------------------------------------------ MAPA DE TODOS
+function telaMapa() {
+  fecharMapas();
+  $('app').innerHTML = '<div class="barra-v"><div class="tt">Mapa da frota</div><span id="mres" style="font-size:13px"></span></div><div id="mapaTodos"></div>' + abas();
+  S.mapaT = L.map('mapaTodos', { zoomControl: false, attributionControl: false });
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(S.mapaT);
+  var lj = (S.dados && S.dados.loja) || { lat: -21.788, lng: -46.561 };
+  S.mapaT.setView([lj.lat, lj.lng], 13);
+  L.circleMarker([lj.lat, lj.lng], { radius: 7, color: '#CC0A1E', fillOpacity: 1 }).addTo(S.mapaT).bindTooltip('Loja');
+  S.primeiroT = true;
+  desenharTodos();
+}
+function desenharTodos() {
+  if (!S.mapaT) return;
+  var pts = [], n = 0;
+  cams().forEach(function (c) {
+    var p = c.pos;
+    if (!p || !p.lat || gpsTxt(p).min > 720) return;           // GPS de mais de 12 h nao aparece
+    n++;
+    var ll = [Number(p.lat), Number(p.lng)], g = gpsTxt(p);
+    var pop = '<b>' + esc(cap(c.apelido) || c.placa) + '</b> · ' + esc(c.placa) + '<br>' + esc(cap(c.motorista)) + '<br>' + esc(c.situacao) +
+      (c.entregas ? '<br>' + c.entregues + ' de ' + c.entregas + ' entregas · faltam ' + c.restantes : '') + '<br>' + esc(g.t) +
+      '<br><a href="#" onclick="abrir(\'' + c.placa + '\');return false">Abrir o caminhão</a>';
+    if (!S.marcas[c.placa]) S.marcas[c.placa] = L.marker(ll, { icon: marcaCam(c, p) }).addTo(S.mapaT).bindPopup(pop);
+    else S.marcas[c.placa].setLatLng(ll).setIcon(marcaCam(c, p)).setPopupContent(pop);
+    pts.push(ll);
+  });
+  if ($('mres')) $('mres').textContent = n + ' com GPS';
+  if (S.primeiroT && pts.length) { S.primeiroT = false; S.mapaT.fitBounds(L.latLngBounds(pts.concat([[S.dados.loja.lat, S.dados.loja.lng]])).pad(0.15)); }
+}
+
+// ------------------------------------------------------------------ HISTORICO
+var PERS = [['hoje', 'Hoje'], ['ontem', 'Ontem'], ['semana', 'Semana'], ['mes', 'Mês'], ['mes_passado', 'Mês passado']];
+function verHist(ver) { S.ver = ver; S.aba = 'hist'; S.placa = ''; fecharMapas(); window.scrollTo(0, 0); telaHist(); }
+function telaHist() {
+  if (!S.hist || Date.now() - S.histEm > 300000) {
+    if (!S.hist) $('app').innerHTML = '<div class="barra-v"><div class="tt">Histórico</div></div><div class="carreg">Buscando o histórico…</div>' + abas();
+    get({ api: 'frota_hist', t: S.t }).then(function (d) {
+      if (!d.ok) { if (d.erro === 'sessao') telaEntrar(); return; }
+      S.hist = d.historico || {}; S.histEm = Date.now();
+      if (S.aba === 'hist' && !S.placa) desenharHist();
+    }).catch(function () { if (!S.hist) $('app').innerHTML = '<div class="carreg">Sem internet.</div>' + abas(); });
+    if (!S.hist) return;
+  }
+  desenharHist();
+}
+function desenharHist() {
+  var H = S.hist || {}, itens = H.itens || [];
+  if (!itens.length) { $('app').innerHTML = '<div class="barra-v"><div class="tt">Histórico</div></div><div class="vazio">A Logística ainda não mandou o histórico (ela manda a cada 20 min).</div>' + abas(); return; }
+  var sel = itens.filter(function (i) { return i.tipo + '|' + i.id === S.ver; })[0] || itens[0];
+  S.ver = sel.tipo + '|' + sel.id;
+  var r = sel.resumos[S.per] || {}, pr = (H.periodos || {})[S.per] || {};
+  var op = function (t, rot) {
+    return '<optgroup label="' + rot + '">' + itens.filter(function (i) { return i.tipo === t; }).map(function (i) {
+      var v = i.tipo + '|' + i.id;
+      return '<option value="' + esc(v) + '"' + (v === S.ver ? ' selected' : '') + '>' + esc(t === 'motorista' ? cap(i.nome) : i.nome) + '</option>';
+    }).join('') + '</optgroup>';
+  };
+  var h = '<div class="barra-v"><div class="tt">Histórico</div></div><div class="wrap">' +
+    '<select class="campo" style="margin-top:0" onchange="S.ver=this.value;desenharHist()">' + op('todos', 'Geral') + op('caminhao', 'Caminhão') + op('motorista', 'Motorista') + '</select>' +
+    '<div class="chips">' + PERS.map(function (p) { return '<button class="' + (p[0] === S.per ? 'on' : '') + '" onclick="S.per=\'' + p[0] + '\';desenharHist()">' + p[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="sub">' + dataBR(pr.de) + (pr.de !== pr.ate ? ' a ' + dataBR(pr.ate) : '') + '</div>' +
+    '<div class="nums t3">' +
+    '<div class="num ok"><div class="v">' + n0(r.entregas) + '</div><div class="r">entregas</div></div>' +
+    '<div class="num' + (r.voltaram ? ' dest' : '') + '"><div class="v">' + n0(r.voltaram) + '</div><div class="r">voltaram</div></div>' +
+    '<div class="num"><div class="v">' + n0(r.cargas) + '</div><div class="r">rotas (cargas)</div></div>' +
+    '<div class="num"><div class="v">' + n0(r.km) + '</div><div class="r">km rodados</div></div>' +
+    '<div class="num"><div class="v">' + n1(r.litros) + '</div><div class="r">litros</div></div>' +
+    '<div class="num"><div class="v">' + (r.media ? n1(r.media) : '—') + '</div><div class="r">km por litro</div></div>' +
+    '<div class="num"><div class="v">' + n0(r.dias) + '</div><div class="r">dias trabalhados</div></div>' +
+    '<div class="num"><div class="v">' + n0(r.manutencoes) + '</div><div class="r">manutenções</div></div>' +
+    '<div class="num' + (r.quebras ? ' dest' : '') + '"><div class="v">' + n0(r.quebras) + '</div><div class="r">quebras / problemas</div></div>' +
+    '</div><div class="nums" style="margin-top:10px">' +
+    '<div class="num"><div class="v" style="font-size:17px">' + rs0(r.valor_entregue) + '</div><div class="r">valor entregue</div></div>' +
+    '<div class="num"><div class="v" style="font-size:17px">' + rs0((r.gasto_comb || 0) + (r.gasto_manut || 0)) + '</div><div class="r">combustível + manutenção</div></div>' +
+    '<div class="num"><div class="v">' + n0(r.ocorrencias) + '</div><div class="r">ocorrências</div></div>' +
+    '<div class="num"><div class="v">' + n0(r.checklists) + '</div><div class="r">checklists</div></div></div>';
+  var L_ = sel.listas || {}, no = function (d) { d = String(d || '').slice(0, 10); return d >= pr.de && d <= pr.ate; };
+  var kd = (L_.km_dias || []).filter(function (x) { return no(x.dia); });
+  h += '<div class="rot">KM por dia</div><div class="cx">' + (kd.length ? kd.map(function (x) {
+    return '<div class="item"><div class="a"><div class="c">' + dataBR(x.dia) + ' · ' + esc(cap(x.motorista)) + '</div><div class="s">' + (x.rodado ? n0(x.rodado) + ' km' : (x.gps ? x.gps + ' km GPS' : '—')) + '</div></div>' +
+      '<div class="d">KM ' + (x.saida ? n0(x.saida) : '—') + ' → ' + (x.chegada ? n0(x.chegada) : '—') + (x.rotas ? ' · ' + x.rotas + ' rota(s)' : '') + (x.placa_app ? ' · ' + esc(x.placa_app) : '') + '</div></div>';
+  }).join('') : '<div class="vazio" style="padding:18px">Sem KM no período.</div>') + '</div>';
+  var ab = (L_.abastecimentos || []).filter(function (x) { return no(x.quando); });
+  h += '<div class="rot">Abastecimentos</div><div class="cx">' + (ab.length ? ab.map(function (x) {
+    return '<div class="item"><div class="a"><div class="c">' + dataBR(x.quando) + ' · ' + esc(x.placa) + '</div><div class="s">' + esc(x.litros) + ' L</div></div>' +
+      '<div class="d">' + (x.valor ? rs(String(x.valor).replace(',', '.')) : '') + (x.km ? ' · KM ' + esc(x.km) : '') + (x.motorista ? ' · ' + esc(cap(x.motorista)) : '') + (x.posto ? ' · ' + esc(x.posto) : '') + '</div></div>';
+  }).join('') : '<div class="vazio" style="padding:18px">Nenhum abastecimento lançado no período.</div>') + '</div>';
+  var mn = (L_.manutencoes || []).filter(function (x) { return no(x.quando); });
+  h += '<div class="rot">Manutenções</div><div class="cx">' + (mn.length ? mn.map(function (x) {
+    return '<div class="item"><div class="a"><div class="c">' + dataBR(x.quando) + ' · ' + esc(x.placa) + ' · ' + esc(x.tipo) + '</div><div class="s">' + (x.valor ? rs(String(x.valor).replace(',', '.')) : '') + '</div></div>' +
+      '<div class="d">' + esc(x.descricao) + (x.oficina ? ' · ' + esc(x.oficina) : '') + (x.km ? ' · KM ' + esc(x.km) : '') + '</div></div>';
+  }).join('') : '<div class="vazio" style="padding:18px">Nenhuma manutenção no período.</div>') + '</div>';
+  var qb = (L_.quebras || []).filter(function (x) { return no(x.em); });
+  h += '<div class="rot">Quebras e problemas (checklist)</div><div class="cx">' + (qb.length ? qb.map(function (x) {
+    return '<div class="item"><div class="a"><div class="c">' + dataBR(x.em) + ' · ' + esc(x.placa) + ' · ' + esc(cap(x.motorista)) + '</div><div class="s ' + (x.aberto ? 'vol' : 'ok') + '">' + (x.aberto ? 'Aberto' : 'Resolvido') + '</div></div>' +
+      x.problemas.map(function (p) { return '<div class="pb">' + esc(p) + '</div>'; }).join('') + '</div>';
+  }).join('') : '<div class="vazio" style="padding:18px">Nenhum problema no período.</div>') + '</div>';
+  var oc = (L_.ocorrencias || []).filter(function (x) { return no(x.em); });
+  h += '<div class="rot">Ocorrências</div><div class="cx">' + (oc.length ? oc.map(function (o) {
+    return '<div class="item"><div class="a"><div class="c">' + dataBR(o.em) + ' · ' + esc(o.tipo) + '</div><div class="s ' + (o.situacao === 'aberta' ? 'vol' : 'ok') + '">' + esc(o.situacao) + '</div></div>' +
+      '<div class="d">' + (o.pedido ? 'Pedido ' + esc(o.pedido) : '') + (o.motorista ? ' · ' + esc(cap(o.motorista)) : '') + '</div>' + (o.descricao ? '<div class="d" style="color:var(--tx)">' + esc(o.descricao) + '</div>' : '') + '</div>';
+  }).join('') : '<div class="vazio" style="padding:18px">Nenhuma ocorrência no período.</div>') + '</div>';
+  h += '<div class="hora">Histórico de ' + esc(String(H.em || '').replace('T', ' ').slice(0, 16)) + ' (a Logística manda a cada 20 min)</div></div>' + abas();
+  $('app').innerHTML = h;
+}
+
+if ('serviceWorker' in navigator && !TESTE) navigator.serviceWorker.register('sw.js').catch(function () {});
+if (S.t) buscar(true); else telaEntrar();
+</script>
+</body>
+</html>
