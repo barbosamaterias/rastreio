@@ -111,7 +111,8 @@ h1 { font-size:22px; margin:4px 0 2px; font-weight:700; }
 /* 05/12 (Luiz): tocar no pedido abre o pedido igual ao app da Separacao */
 .item.tq { cursor:pointer; }
 .vdet { margin-top:8px; padding:7px 14px; border-radius:10px; background:var(--azc); color:var(--az); font-size:14px; font-weight:700; }
-#ped { position:fixed; inset:0; background:#fff; z-index:20; overflow-y:auto; padding-bottom:calc(30px + env(safe-area-inset-bottom)); }
+.num.tq { cursor:pointer; } .num.tq .r::after { content:' ›'; }
+.camada { position:fixed; inset:0; background:#fff; z-index:20; overflow-y:auto; padding-bottom:calc(30px + env(safe-area-inset-bottom)); }
 .pcard { border:2px solid var(--vm); border-radius:18px; padding:14px 16px; }
 .ptags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
 .ptag { font-size:12px; font-weight:800; letter-spacing:1px; text-transform:uppercase; padding:5px 10px; border-radius:8px; color:#fff; background:var(--az); }
@@ -252,6 +253,7 @@ function cams() {
 
 // ------------------------------------------------------------------ CAMINHOES AGORA
 function telaAgora() {
+  if ($('ent')) verEntregues();          // lista das entregas feitas aberta: atualiza junto
   var cs = cams(), rota = 0, feitas = 0, falta = 0, km = 0, kg = 0, val = 0, entv = 0;
   cs.forEach(function (c) {
     if (c.sit === 'rota' || c.sit === 'voltando') rota++;
@@ -264,10 +266,10 @@ function telaAgora() {
   var h = '<div class="topo"><button class="rec" onclick="buscar(true)">Atualizar</button><button class="sair" onclick="sair()">Sair</button>' +
     '<img src="../separacao/logo.png" alt="Comercial Barbosa"><div class="app">FROTA</div></div><div class="wrap">' +
     '<div class="nums t3"><div class="num dest"><div class="v">' + rota + '</div><div class="r">na rua</div></div>' +
-    '<div class="num ok"><div class="v">' + feitas + '</div><div class="r">entregas feitas até o momento</div></div>' +
+    '<div class="num ok tq" onclick="verEntregues()"><div class="v">' + feitas + '</div><div class="r">entregas feitas até o momento</div></div>' +
     '<div class="num"><div class="v">' + falta + '</div><div class="r">faltam</div></div>' +
     '<div class="num"><div class="v">' + n0(km) + '</div><div class="r">km rodados hoje</div></div>' +
-    '<div class="num ok"><div class="v" style="font-size:16px">' + rs0(entv) + '</div><div class="r">valor dos pedidos entregues até agora</div></div>' +
+    '<div class="num ok tq" onclick="verEntregues()"><div class="v" style="font-size:16px">' + rs0(entv) + '</div><div class="r">valor dos pedidos entregues até agora</div></div>' +
     '<div class="num dest"><div class="v" style="font-size:16px">' + rs0(val) + '</div><div class="r">valor das entregas que faltam</div></div></div>' +
     '<div class="rot">Caminhões hoje</div>';
   if (!cs.length) h += '<div class="vazio">A Logística ainda não mandou os caminhões.</div>';
@@ -410,8 +412,8 @@ function atualizarFicha() {
   if (S.mapa) desenharFicha(c);
 }
 // Luiz, 05/12: tocar no pedido mostra o pedido igual ao da Separacao (data, pagamento, vendedor, itens)
-function verPedido(num, cid) {
-  var c = cam(), e = ((c && c.lista) || []).filter(function (x) { return String(x.numero) === String(num) && String(x.carga_id) === String(cid); })[0];
+function verPedido(num, cid, placa) {
+  var c = placa ? cams().filter(function (x) { return x.placa === placa; })[0] : cam(), e =((c && c.lista) || []).filter(function (x) { return String(x.numero) === String(num) && String(x.carga_id) === String(cid); })[0];
   if (!e) return;
   var p = e.ped || { itens: [], semDados: true }, st = String(e.situacao || ''), d = String(p.data || '');
   var tipo = String(p.tipo || 'Entrega'), ret = /retira/i.test(tipo);
@@ -426,8 +428,10 @@ function verPedido(num, cid) {
     (p.lib === false && p.motivo ? '<div class="pend" style="color:var(--vm)">' + esc(p.motivo) + '</div>' : '') +
     ((p.quando || p.obs) ? '<div class="pobs">' + esc([p.quando, p.obs].filter(Boolean).join(' · ')) + '</div>' : '') +
     (p.endereco ? '<div class="pend">' + esc(p.endereco) + '</div>' : '') +
-    '<div class="pend">Carga ' + esc(e.carga) + ' · entrega ' + esc(e.ordem) + ' · ' + rs(e.valor) +
+    '<div class="pend">' + esc(cap(c.apelido) || c.placa) + (c.motorista ? ' · ' + esc(curto(c.motorista)) : '') +
+      ' · carga ' + esc(e.carga) + ' · entrega ' + esc(e.ordem) + ' · ' + rs(e.valor) +
       (e.chegou ? ' · chegou ' + esc(e.chegou) : '') + (e.saiu ? ' · saiu ' + esc(e.saiu) : '') + '</div>' +
+    ocorrPedido(c, num) +
     (p.semDados ? '' : '<div class="rot" style="margin-top:16px">' + (p.itens || []).length + ' item(ns)' + (p.parcial ? ' nesta carga (entrega parcial)' : '') + '</div>');
   (p.itens || []).forEach(function (i) {
     h += '<div class="pit"><div><div class="n">' + esc(i.n || ('Produto ' + i.c)) + '</div><div class="k">Cód. ' + esc(i.c) + '</div></div>' +
@@ -436,12 +440,58 @@ function verPedido(num, cid) {
   if (p.semDados) h += '<div class="vazio" style="padding:18px">Os produtos, o vendedor e o pagamento aparecem assim que a Logística do computador principal for aberta de novo (versão nova).</div>';
   else if (!(p.itens || []).length) h += '<div class="vazio" style="padding:18px">Pedido sem itens na Logística.</div>';
   h += '</div></div>';
-  var f = $('ped');
-  if (!f) { f = document.createElement('div'); f.id = 'ped'; document.body.appendChild(f); history.pushState({ ped: 1 }, ''); }
-  f.innerHTML = h; f.scrollTop = 0;
+  camada('ped', h, 22, true);
 }
-function fecharPedido() { var f = $('ped'); if (f) { f.remove(); if (history.state && history.state.ped) history.back(); } }
-window.addEventListener('popstate', function () { var f = $('ped'); if (f) f.remove(); });
+function fecharPedido() { fecharCamada('ped'); }
+// ocorrencias do pedido (avaria, falta, cliente ausente...) - Luiz 05/12
+function ocorrsDe(c, num) { return ((c && c.ocorrencias) || []).filter(function (o) { return String(o.pedido || '') === String(num); }); }
+function ocorrPedido(c, num) {
+  var os = ocorrsDe(c, num);
+  if (!os.length) return '';
+  return '<div class="pobs" style="background:var(--vmc);color:var(--vm)"><b>Ocorrência' + (os.length > 1 ? 's' : '') + '</b>' +
+    os.map(function (o) { return '<div style="margin-top:4px">' + esc(o.tipo) + ' · ' + hm(o.em) + ' · ' + esc(o.situacao) +
+      (o.descricao ? '<div style="color:var(--tx)">' + esc(o.descricao) + '</div>' : '') + '</div>'; }).join('') + '</div>';
+}
+// Luiz, 05/12: tocar em "entregas feitas" / "valor entregue" -> todas as entregas feitas hoje, com o motorista
+function verEntregues() {
+  var ls = [], tot = 0;
+  cams().forEach(function (c) {
+    var sub = 0;
+    (c.lista || []).forEach(function (e) {
+      if (!/^entregue/i.test(String(e.situacao || ''))) return;
+      ls.push({ c: c, e: e }); sub += Number(e.valor || 0);
+    });
+    tot += c.valor_entregue != null ? Number(c.valor_entregue) : sub;   // mesmo numero do quadro de cima
+  });
+  ls.sort(function (a, b) { return String(b.e.saiu || b.e.chegou || '').localeCompare(String(a.e.saiu || a.e.chegou || '')); });
+  var h = '<div class="barra-v"><button onclick="fecharCamada(\'ent\')">‹ Voltar</button><div class="tt">Entregas feitas hoje</div></div><div class="wrap">' +
+    '<div class="nums"><div class="num ok"><div class="v">' + ls.length + '</div><div class="r">entregas feitas</div></div>' +
+    '<div class="num ok"><div class="v" style="font-size:17px">' + rs(tot) + '</div><div class="r">valor dos pedidos entregues</div></div></div>' +
+    '<div class="rot">Da mais recente para a mais antiga</div><div class="cx">';
+  if (!ls.length) h += '<div class="vazio" style="padding:18px">Nenhuma entrega feita ainda hoje.</div>';
+  ls.forEach(function (x) {
+    var c = x.c, e = x.e, oc = ocorrsDe(c, e.numero).length;
+    var abre = 'verPedido(\'' + esc(e.numero) + '\',\'' + esc(e.carga_id) + '\',\'' + esc(c.placa) + '\')';
+    h += '<div class="item tq" onclick="' + abre + '"><div class="a"><div class="c">' + esc(cap(e.cliente)) + '</div><div class="s ok">' + (e.saiu ? esc(e.saiu) : 'Entregue') + '</div></div>' +
+      '<div class="d">Pedido ' + esc(e.numero) + (e.bairro ? ' · ' + esc(cap(e.bairro)) : '') + ' · ' + rs(e.valor) + '</div>' +
+      '<div class="d" style="color:var(--tx)">' + esc(c.motorista ? curto(c.motorista) : 'Sem motorista') + ' · ' + esc(cap(c.apelido) || c.placa) + '</div>' +
+      (oc ? '<div class="pb">' + oc + ' ocorrência' + (oc > 1 ? 's' : '') + ' neste pedido</div>' : '') +
+      '<button class="vdet" onclick="event.stopPropagation();' + abre + '">Ver detalhes ›</button></div>';
+  });
+  h += '</div></div>';
+  camada('ent', h, 21, false);
+}
+// telas por cima (lista das entregas, pedido): o "voltar" do celular fecha a de cima
+function camada(id, h, z, topo) {
+  var f = $(id), nova = !f;
+  if (nova) { f = document.createElement('div'); f.id = id; f.className = 'camada'; f.style.zIndex = z; document.body.appendChild(f); history.pushState({ cam: id }, ''); }
+  var y = f.scrollTop; f.innerHTML = h; f.scrollTop = (nova || topo) ? 0 : y;
+}
+function fecharCamada(id) { var f = $(id); if (!f) return; f.remove(); S.ignPop = true; history.back(); }
+window.addEventListener('popstate', function () {
+  if (S.ignPop) { S.ignPop = false; return; }
+  var f = $('ped') || $('ent'); if (f) f.remove();
+});
 function marcaCam(c, p) {
   var g = gpsTxt(p), cls = g.min > 15 ? 'velho' : (Number(p.vel || 0) > 3 ? '' : 'parado');
   return L.divIcon({ className: '', iconSize: [160, 70], iconAnchor: [80, 50], popupAnchor: [0, -50],
