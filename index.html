@@ -63,7 +63,7 @@
 var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIMMUMgVPXfPpQd_RYVJ8ig-BKM8I3RWjIa5lWVI/exec';
 var TOKEN = new URLSearchParams(location.search).get('t') || '';
 var mapa = L.map('mapa').setView([-21.788, -46.561], 13);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(mapa);
+var COMUM = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(mapa);
 var camadas = L.layerGroup().addTo(mapa), primeira = true;
 function hora(iso) { if (!iso) return ''; var d = new Date(iso); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
 function ajustar(pts) { if (primeira && pts.length) { if (pts.length === 1) mapa.setView(pts[0], 15); else mapa.fitBounds(L.latLngBounds(pts).pad(0.3)); primeira = false; } }
@@ -155,10 +155,46 @@ function cliente(d) {
   ajustar(pts);
 }
 
+// Luiz, 05/12: mapa IGUAL o Google Maps (bairros de longe, ruas de perto). Comeca no mapa comum e troca para o Google
+// quando ele carrega; sem chave ou se o Google recusar (chave sem o "Maps JavaScript API"), volta para o mapa comum.
+var GM = { st: 0, fila: [], mapas: [], falhou: false };
+function mapaBase(m, chave, reserva) {
+  reserva.addTo(m);
+  if (!chave || GM.falhou) return;
+  var item = { m: m, reserva: reserva, g: null };
+  GM.mapas.push(item);
+  function trocar() {
+    if (GM.falhou || !L.gridLayer.googleMutant) return;
+    item.g = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 20 }).addTo(m);
+    m.removeLayer(reserva);
+  }
+  if (window.google && google.maps && google.maps.Map && L.gridLayer.googleMutant) { trocar(); return; }
+  GM.fila.push(trocar);
+  if (GM.st) return;
+  GM.st = 1;
+  window.gm_authFailure = function () {           // o Google recusou a chave: volta todos para o mapa comum
+    GM.falhou = true;
+    GM.mapas.forEach(function (x) { try { if (x.g) x.m.removeLayer(x.g); if (!x.m.hasLayer(x.reserva)) x.reserva.addTo(x.m); } catch (e) {} });
+  };
+  window._gmOk = function () {
+    var s2 = document.createElement('script');
+    s2.src = 'https://unpkg.com/leaflet.gridlayer.googlemutant@0.16.0/dist/Leaflet.GoogleMutant.js';
+    s2.onload = function () { var f = GM.fila; GM.fila = []; f.forEach(function (fn) { try { fn(); } catch (e) {} }); };
+    document.head.appendChild(s2);
+  };
+  var s = document.createElement('script');
+  s.async = true;
+  s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(chave) + '&callback=_gmOk&language=pt-BR&region=BR&loading=async';
+  s.onerror = function () { GM.falhou = true; };
+  document.head.appendChild(s);
+}
 function atualizar() {
   if (!TOKEN) { cliente({ok: false, erro: 'Link incompleto. Abra o link que você recebeu da Comercial Barbosa.'}); return; }
   fetch(API + '?api=cliente&t=' + encodeURIComponent(TOKEN) + '&_=' + Date.now())
-    .then(function (r) { return r.json(); }).then(cliente)
+    .then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.gmaps && !GM.st) mapaBase(mapa, d.gmaps, COMUM);   // 05/12: mapa do Google
+      cliente(d);
+    })
     .catch(function () { document.getElementById('info').innerHTML = '<div class="cinza">Sem conexão agora. Tentando de novo…</div>'; });
 }
 atualizar();
