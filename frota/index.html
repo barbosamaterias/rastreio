@@ -344,8 +344,10 @@ function telaFicha() {
     '<div class="wrap">' + botoes + '</div><div class="wrap" id="ficha" style="padding-top:' + (botoes ? '0' : '16px') + '"></div>' + abas();
   $('app').innerHTML = h;
   if (cid) { atualizarFicha(); return; }
-  S.mapa = L.map('mapa', { zoomControl: false, attributionControl: false });
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(S.mapa);
+  S.mapa = L.map('mapa', { zoomControl: false });
+  S.mapa.attributionControl.setPrefix(false);
+  // Luiz, 05/12: mapa com os bairros (de longe) e as ruas (de perto), igual o Google
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(S.mapa);
   var lj = (S.dados && S.dados.loja) || { lat: -21.788, lng: -46.561 };
   S.mapa.setView([lj.lat, lj.lng], 13);
   L.circleMarker([lj.lat, lj.lng], { radius: 7, color: '#CC0A1E', fillOpacity: 1 }).addTo(S.mapa).bindTooltip('Loja');
@@ -560,8 +562,9 @@ function fecharMapas() {
 function telaMapa() {
   fecharMapas();
   $('app').innerHTML = '<div class="barra-v"><div class="tt">Frota · mapa em tempo real</div><span id="mres" style="font-size:13px"></span></div><div id="mapaTodos"></div>' + abas();
-  S.mapaT = L.map('mapaTodos', { zoomControl: false, attributionControl: false });
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(S.mapaT);
+  S.mapaT = L.map('mapaTodos', { zoomControl: false });
+  S.mapaT.attributionControl.setPrefix(false);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(S.mapaT);
   var lj = (S.dados && S.dados.loja) || { lat: -21.788, lng: -46.561 };
   S.mapaT.setView([lj.lat, lj.lng], 13);
   L.marker([lj.lat, lj.lng], { icon: icLoja(), zIndexOffset: 500 }).addTo(S.mapaT).bindPopup('Comercial Barbosa · Loja');
