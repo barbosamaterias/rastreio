@@ -69,6 +69,8 @@ h1 { font-size:22px; margin:4px 0 2px; font-weight:700; }
 .cam.parado { opacity:.6; }
 /* ficha */
 #mapa { height:300px; background:#e9ecef; }
+#mapaCarga { display:block; width:100%; height:360px; border:0; background:#e9ecef; }
+.btrast { display:block; margin:12px 0 4px; padding:13px 14px; border-radius:12px; background:var(--vmc); color:var(--vm); font-weight:700; text-decoration:none; font-size:15px; }
 #mapaTodos { position:fixed; left:0; right:0; top:calc(52px + env(safe-area-inset-top)); bottom:calc(64px + env(safe-area-inset-bottom)); }
 .acoes { display:flex; gap:8px; margin:12px 0 0; }
 .acoes a, .acoes button { flex:1; text-align:center; text-decoration:none; padding:11px 8px; border-radius:12px; font-weight:600; font-size:14px; background:var(--cf); color:var(--tx); }
@@ -210,15 +212,19 @@ function gpsTxt(p) {
   var vel = Number(p.vel || 0) > 3 ? ' · ' + Math.round(p.vel) + ' km/h' : ' · parado';
   return { cls: m <= 10 ? 'vivo' : (m <= 60 ? 'velho' : ''), t: 'GPS ' + qd + (m <= 60 ? vel : ''), min: m };
 }
-function cams() { return (S.dados && S.dados.caminhoes) || []; }
+function cams() {
+  var cs = (S.dados && S.dados.caminhoes) || [];
+  cs.forEach(function (c) { if (c.valor_carga == null) { c.valor_carga = c.valor_restante; c.kg_carga = c.kg_restante; } });
+  return cs;
+}
 
 // ------------------------------------------------------------------ CAMINHOES AGORA
 function telaAgora() {
-  var cs = cams(), rota = 0, ent = 0, feitas = 0, falta = 0, km = 0, kg = 0, val = 0;
+  var cs = cams(), rota = 0, ent = 0, feitas = 0, falta = 0, km = 0, kg = 0, val = 0, tot = 0;
   cs.forEach(function (c) {
     if (c.sit === 'rota' || c.sit === 'voltando') rota++;
     ent += c.entregas; feitas += c.entregues; falta += c.restantes; km += Number(c.km.rodado || 0);
-    kg += c.kg_restante; val += c.valor_restante;
+    kg += c.kg_restante; val += c.valor_restante; tot += (c.valor_carga || 0);
   });
   var h = '<div class="topo"><button class="rec" onclick="buscar(true)">Atualizar</button><button class="sair" onclick="sair()">Sair</button>' +
     '<img src="../separacao/logo.png" alt="Comercial Barbosa"><div class="app">FROTA</div></div><div class="wrap">' +
@@ -226,8 +232,8 @@ function telaAgora() {
     '<div class="num ok"><div class="v">' + feitas + '<span style="font-size:14px;color:var(--cz)"> / ' + ent + '</span></div><div class="r">entregas feitas</div></div>' +
     '<div class="num"><div class="v">' + falta + '</div><div class="r">faltam</div></div>' +
     '<div class="num"><div class="v">' + n0(km) + '</div><div class="r">km rodados hoje</div></div>' +
-    '<div class="num"><div class="v">' + n0(kg) + '</div><div class="r">kg na rua</div></div>' +
-    '<div class="num"><div class="v" style="font-size:17px">' + rs0(val) + '</div><div class="r">na rua</div></div></div>' +
+    '<div class="num"><div class="v" style="font-size:16px">' + rs0(tot) + '</div><div class="r">total das cargas</div></div>' +
+    '<div class="num dest"><div class="v" style="font-size:16px">' + rs0(val) + '</div><div class="r">falta entregar (' + n0(kg) + ' kg)</div></div></div>' +
     '<div class="rot">Caminhões hoje</div>';
   if (!cs.length) h += '<div class="vazio">A Logística ainda não mandou os caminhões.</div>';
   cs.forEach(function (c) {
@@ -244,7 +250,9 @@ function telaAgora() {
         (c.voltaram ? '<span style="color:var(--vm)">voltaram <b>' + c.voltaram + '</b></span>' : '') +
         (c.rotas ? '<span><b>' + c.rotas + '</b> ' + (c.rotas > 1 ? 'rotas' : 'rota') + '</span>' : '') +
         (c.esperando ? '<span style="color:var(--lj)"><b>' + c.esperando + '</b> carga aguardando</span>' : '') + '</div>';
-      if (c.restantes) h += '<div class="lin" style="margin-top:4px;color:var(--cz)"><span>' + n0(c.kg_restante) + ' kg · ' + rs0(c.valor_restante) + ' na carga</span></div>';
+      if (c.valor_carga) h += '<div class="lin" style="margin-top:6px"><span>Carga <b>' + rs(c.valor_carga) + '</b></span>' +
+        '<span style="color:' + (c.valor_restante ? 'var(--vm)' : 'var(--vd)') + '">falta entregar <b>' + rs(c.valor_restante) + '</b></span></div>' +
+        '<div class="lin" style="margin-top:2px;color:var(--cz)"><span>' + n0(c.kg_carga) + ' kg na carga · faltam ' + n0(c.kg_restante) + ' kg</span></div>';
     }
     if (c.km.saida) h += '<div class="lin" style="margin-top:4px;color:var(--cz)"><span>KM inicial ' + n0(c.km.saida) + (c.km.rodado ? ' · rodou ' + n0(c.km.rodado) + ' km' : '') + '</span></div>';
     if (c.motorista) h += '<div class="gps ' + g.cls + '">' + g.t + '</div>';
@@ -267,9 +275,17 @@ function telaFicha() {
   var c = cam();
   if (!c) { irAba('agora'); return; }
   fecharMapas();
-  var k = c.km || {}, h = '<div class="barra-v"><button onclick="irAba(\'agora\')">‹ Voltar</button><div class="tt">' + esc(cap(c.apelido) || c.placa) + ' · ' + esc(c.placa) + '</div></div>' +
-    '<div id="mapa"></div><div class="wrap" id="ficha"></div>' + abas();
+  // Luiz, 05/12: o mapa da carga e o MESMO rastreio da Logistica (pinos vermelhos, caminhao azul, linha do tempo)
+  (c.cargas || []).forEach(function (x) { if (x.rastreio) localStorage.setItem('fro_cfg_' + x.id, JSON.stringify(x.rastreio)); });
+  var cid = cargaDoMapa(c), botoes = (c.cargas || []).filter(function (x) { return x.situacao !== 'montando'; }).map(function (x) {
+    return '<a class="btrast" href="carga.html?c=' + encodeURIComponent(x.id) + '">Rastreio da carga ' + esc(x.numero) +
+      (x.situacao === 'em_rota' ? ' · em rota' : ' · terminou') + ' ›</a>';
+  }).join('');
+  var h = '<div class="barra-v"><button onclick="irAba(\'agora\')">‹ Voltar</button><div class="tt">' + esc(cap(c.apelido) || c.placa) + ' · ' + esc(c.placa) + '</div></div>' +
+    (cid ? '<iframe id="mapaCarga" src="carga.html?c=' + encodeURIComponent(cid) + '&mapa"></iframe>' : '<div id="mapa"></div>') +
+    '<div class="wrap">' + botoes + '</div><div class="wrap" id="ficha" style="padding-top:' + (botoes ? '0' : '16px') + '"></div>' + abas();
   $('app').innerHTML = h;
+  if (cid) { atualizarFicha(); return; }
   S.mapa = L.map('mapa', { zoomControl: false, attributionControl: false });
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(S.mapa);
   var lj = (S.dados && S.dados.loja) || { lat: -21.788, lng: -46.561 };
@@ -293,9 +309,10 @@ function atualizarFicha() {
     '<div class="num"><div class="v" style="font-size:17px">' + (k.saida ? n0(k.saida) : '—') + '</div><div class="r">KM inicial</div></div>' +
     '<div class="num"><div class="v" style="font-size:17px">' + (k.chegada ? n0(k.chegada) : '—') + '</div><div class="r">KM final</div></div>' +
     '<div class="num"><div class="v">' + (k.rodado ? n0(k.rodado) : (k.gps || '—')) + '</div><div class="r">km rodados' + (!k.rodado && k.gps ? ' (GPS)' : '') + '</div></div>' +
-    '<div class="num"><div class="v">' + n0(c.kg_restante) + '</div><div class="r">kg na carga</div></div>' +
-    '<div class="num"><div class="v" style="font-size:16px">' + rs0(c.valor_restante) + '</div><div class="r">valor na carga</div></div>' +
-    '<div class="num"><div class="v">' + c.voltaram + '</div><div class="r">voltaram</div></div></div>' +
+    '</div><div class="nums" style="margin-top:10px">' +
+    '<div class="num"><div class="v" style="font-size:17px">' + rs(c.valor_carga) + '</div><div class="r">total da carga · ' + n0(c.kg_carga) + ' kg</div></div>' +
+    '<div class="num' + (c.valor_restante ? ' dest' : ' ok') + '"><div class="v" style="font-size:17px">' + rs(c.valor_restante) + '</div><div class="r">falta entregar · ' + n0(c.kg_restante) + ' kg</div></div></div>' +
+    (c.voltaram ? '<div class="sub" style="margin-top:8px;color:var(--vm)">' + c.voltaram + ' pedido(s) voltaram</div>' : '') +
     (k.km_errado ? '<div class="sub" style="margin-top:6px">Um KM digitado no app parecia errado e ficou de fora.</div>' : '') +
     '<div class="acoes">' + (c.telefone ? '<a href="tel:' + esc(String(c.telefone).replace(/\D/g, '')) + '">Ligar</a>' : '') +
     (c.pos ? '<a target="_blank" href="https://www.google.com/maps?q=' + c.pos.lat + ',' + c.pos.lng + '">Google Maps</a>' : '') +
@@ -331,7 +348,7 @@ function atualizarFicha() {
   });
   h += '</div><div class="hora">Atualiza sozinho a cada 20 s</div>';
   $('ficha').innerHTML = h;
-  desenharFicha(c);
+  if (S.mapa) desenharFicha(c);
 }
 function marcaCam(c, p) {
   var g = gpsTxt(p), cls = g.min > 15 ? 'velho' : (Number(p.vel || 0) > 3 ? '' : 'parado');
