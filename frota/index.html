@@ -58,7 +58,7 @@ h1 { font-size:22px; margin:4px 0 2px; font-weight:700; }
 .cam .mo { font-size:15px; margin-top:3px; }
 .sit { font-size:12px; font-weight:700; padding:4px 9px; border-radius:20px; white-space:nowrap; background:var(--cf); color:var(--cz); }
 .sit.rota { background:var(--azc); color:var(--az); } .sit.voltando { background:var(--vdc); color:var(--vd); }
-.sit.aguardando { background:var(--ljc); color:var(--lj); } .sit.terminou { background:var(--vdc); color:var(--vd); }
+.sit.aguardando, .sit.naosaiu { background:var(--ljc); color:var(--lj); } .sit.terminou { background:var(--vdc); color:var(--vd); }
 .prog { height:6px; border-radius:6px; background:var(--cf); margin:12px 0 8px; overflow:hidden; }
 .prog i { display:block; height:100%; background:var(--vd); border-radius:6px; }
 .lin { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:14px; color:var(--tx); }
@@ -94,6 +94,16 @@ h1 { font-size:22px; margin:4px 0 2px; font-weight:700; }
 .tagm { background:var(--vm); color:#fff; font-weight:700; border-radius:6px; padding:2px 6px; font-size:12px; white-space:nowrap;
         border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.35); }
 .tagm.parado { background:#475467; } .tagm.velho { background:var(--lj); }
+/* 05/12 (Luiz): mapa da frota igual ao da Logistica - nome em cima e o caminhao AZUL embaixo */
+.mcam { display:flex; flex-direction:column; align-items:center; width:160px; }
+.mcam .tagm { margin-bottom:4px; }
+.caminhao { position:relative; width:40px; height:40px; }
+.caminhao .anel { position:absolute; left:-10px; top:-10px; width:60px; height:60px; border-radius:50%;
+                  background:rgba(29,78,216,.20); animation:anel 2s infinite; }
+@keyframes anel { 0% { transform:scale(.5); opacity:1; } 100% { transform:scale(1.25); opacity:0; } }
+.caminhao .corpo { position:relative; width:40px; height:40px; box-sizing:border-box; border-radius:50%; background:#1D4ED8;
+                   border:3px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; }
+.caminhao.velho .anel { display:none; } .caminhao.velho .corpo { background:#7C8DB5; }
 .pin { background:#fff; color:var(--az); border:2px solid var(--az); border-radius:50%; width:24px; height:24px; font-size:12px; font-weight:700;
        display:flex; align-items:center; justify-content:center; }
 .pin.ok { background:var(--vd); color:#fff; border-color:var(--vd); }
@@ -214,7 +224,13 @@ function gpsTxt(p) {
 }
 function cams() {
   var cs = (S.dados && S.dados.caminhoes) || [];
-  cs.forEach(function (c) { if (c.valor_carga == null) { c.valor_carga = c.valor_restante; c.kg_carga = c.kg_restante; } });
+  cs.forEach(function (c) {
+    if (c.valor_carga == null) { c.valor_carga = c.valor_restante; c.kg_carga = c.kg_restante; }
+    // Luiz, 05/12: a Logistica deu saida, mas o motorista ainda nao tocou em "Iniciar rota" no app -> nao saiu
+    if (c.sit === 'rota' && 'rota_app' in c && !(c.rota_app && c.rota_app.ev === 'inicio')) {
+      c.sit = 'naosaiu'; c.situacao = 'Não saiu ainda';
+    }
+  });
   return cs;
 }
 
@@ -251,8 +267,10 @@ function telaAgora() {
         (c.rotas ? '<span><b>' + c.rotas + '</b> ' + (c.rotas > 1 ? 'rotas' : 'rota') + '</span>' : '') +
         (c.esperando ? '<span style="color:var(--lj)"><b>' + c.esperando + '</b> carga aguardando</span>' : '') + '</div>';
       if (c.valor_carga) h += '<div class="lin" style="margin-top:6px"><span>Valor da carga <b>' + rs(c.valor_carga) + '</b></span>' +
-        '<span style="color:' + (c.valor_restante ? 'var(--vm)' : 'var(--vd)') + '">faltam <b>' + rs(c.valor_restante) + '</b></span></div>' +
-        '<div class="lin" style="margin-top:2px;color:var(--cz)"><span>' + n0(c.kg_carga) + ' kg na carga · faltam ' + n0(c.kg_restante) + ' kg</span></div>';
+        '<span>Peso total da carga <b>' + n0(c.kg_carga) + ' kg</b></span></div>' +
+        '<div class="lin" style="margin-top:2px;color:' + (c.valor_restante ? 'var(--vm)' : 'var(--vd)') + '">' +
+        '<span>Valor das entregas que faltam <b>' + rs(c.valor_restante) + '</b></span>' +
+        '<span>Peso que falta <b>' + n0(c.kg_restante) + ' kg</b></span></div>';
     }
     if (c.km.saida) h += '<div class="lin" style="margin-top:4px;color:var(--cz)"><span>KM inicial ' + n0(c.km.saida) + (c.km.rodado ? ' · rodou ' + n0(c.km.rodado) + ' km' : '') + '</span></div>';
     if (c.motorista) h += '<div class="gps ' + g.cls + '">' + g.t + '</div>';
@@ -354,7 +372,24 @@ function atualizarFicha() {
 }
 function marcaCam(c, p) {
   var g = gpsTxt(p), cls = g.min > 15 ? 'velho' : (Number(p.vel || 0) > 3 ? '' : 'parado');
-  return L.divIcon({ html: '<div class="tagm ' + cls + '">' + esc((cap(c.apelido) || c.placa).split(' ')[0]) + (c.motorista ? ' · ' + esc(curto(c.motorista).split(' ')[0]) : '') + '</div>', className: '', iconSize: null });
+  return L.divIcon({ className: '', iconSize: [160, 70], iconAnchor: [80, 50], popupAnchor: [0, -50],
+    html: '<div class="mcam"><div class="tagm ' + cls + '">' + esc((cap(c.apelido) || c.placa).split(' ')[0]) +
+      (c.motorista ? ' · ' + esc(curto(c.motorista).split(' ')[0]) : '') + '</div>' +
+      '<div class="caminhao' + (g.min > 15 ? ' velho' : '') + '"><div class="anel"></div><div class="corpo">' +
+      '<svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M2 5h12v10H2zM14 8h4.5L22 11.5V15h-8z"/>' +
+      '<circle cx="6" cy="17" r="2.2"/><circle cx="17.5" cy="17" r="2.2"/></svg></div></div></div>' });
+}
+// 05/12: a LOJA igual a da Logistica (selo branco com a loja em vermelho)
+function icLoja() {
+  return L.divIcon({ className: '', iconSize: [170, 46], iconAnchor: [85, 46], popupAnchor: [0, -44],
+    html: '<div style="display:flex;flex-direction:column;align-items:center">' +
+      '<div style="display:flex;align-items:center;gap:7px;background:#fff;border-radius:999px;padding:3px 12px 3px 3px;' +
+      'box-shadow:0 2px 8px rgba(0,0,0,.3);border:1.5px solid #C8102E;white-space:nowrap;font:800 12px Segoe UI,Arial,sans-serif;color:#C8102E">' +
+      '<span style="width:28px;height:28px;border-radius:50%;background:#C8102E;display:flex;align-items:center;justify-content:center">' +
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M3 3h18l1.2 5.2a3 3 0 0 1-5.2 2.3 3 3 0 0 1-5 0 3 3 0 0 1-5 0A3 3 0 0 1 1.8 8.2z"/>' +
+      '<path d="M4 12.6V21h6v-5h4v5h6v-8.4a4.8 4.8 0 0 1-4-.6 4.9 4.9 0 0 1-4 .9 4.9 4.9 0 0 1-4-.9 4.8 4.8 0 0 1-4 .6z"/></svg></span>' +
+      'Comercial Barbosa</div>' +
+      '<div style="width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:8px solid #C8102E"></div></div>' });
 }
 function desenharFicha(c) {
   if (!S.mapa) return;
@@ -395,12 +430,12 @@ function fecharMapas() {
 // ------------------------------------------------------------------ MAPA DE TODOS
 function telaMapa() {
   fecharMapas();
-  $('app').innerHTML = '<div class="barra-v"><div class="tt">Mapa da frota</div><span id="mres" style="font-size:13px"></span></div><div id="mapaTodos"></div>' + abas();
+  $('app').innerHTML = '<div class="barra-v"><div class="tt">Frota · mapa em tempo real</div><span id="mres" style="font-size:13px"></span></div><div id="mapaTodos"></div>' + abas();
   S.mapaT = L.map('mapaTodos', { zoomControl: false, attributionControl: false });
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(S.mapaT);
   var lj = (S.dados && S.dados.loja) || { lat: -21.788, lng: -46.561 };
   S.mapaT.setView([lj.lat, lj.lng], 13);
-  L.circleMarker([lj.lat, lj.lng], { radius: 7, color: '#CC0A1E', fillOpacity: 1 }).addTo(S.mapaT).bindTooltip('Loja');
+  L.marker([lj.lat, lj.lng], { icon: icLoja(), zIndexOffset: 500 }).addTo(S.mapaT).bindPopup('Comercial Barbosa · Loja');
   S.primeiroT = true;
   desenharTodos();
 }
