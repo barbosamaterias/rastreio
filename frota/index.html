@@ -289,10 +289,7 @@ function telaAgora() {
         (c.voltaram ? '<span style="color:var(--vm)">voltaram <b>' + c.voltaram + '</b></span>' : '') +
         (c.esperando ? '<span style="color:var(--lj)"><b>' + c.esperando + '</b> carga aguardando</span>' : '') + '</div>';
       if (c.valor_carga) h += '<div class="lin" style="margin-top:6px"><span>Valor da carga <b>' + rs(c.valor_carga) + '</b></span>' +
-        '<span>Peso total da carga <b>' + n0(c.kg_carga) + ' kg</b></span></div>' +
-        '<div class="lin" style="margin-top:2px;color:' + (c.valor_restante ? 'var(--vm)' : 'var(--vd)') + '">' +
-        '<span>Valor das entregas que faltam <b>' + rs(c.valor_restante) + '</b></span>' +
-        '<span>Peso que falta <b>' + n0(c.kg_restante) + ' kg</b></span></div>';
+        '<span>Peso total da carga <b>' + n0(c.kg_carga) + ' kg</b></span></div>';   // 05/12: so isso no cartao (Luiz)
     }
     if (c.km.saida || kmDe(c).v) h += '<div class="lin" style="margin-top:4px;color:var(--cz)"><span>' +
       (c.km.saida ? 'KM inicial ' + n0(c.km.saida) + (kmDe(c).v ? ' · ' : '') : '') +
