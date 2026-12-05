@@ -239,7 +239,7 @@ function telaAgora() {
   var cs = cams(), rota = 0, ent = 0, feitas = 0, falta = 0, km = 0, kg = 0, val = 0, tot = 0;
   cs.forEach(function (c) {
     if (c.sit === 'rota' || c.sit === 'voltando') rota++;
-    ent += c.entregas; feitas += c.entregues; falta += c.restantes; km += Number(c.km.rodado || 0);
+    ent += c.entregas; feitas += c.entregues; falta += c.restantes; km += kmDe(c).v;
     kg += c.kg_restante; val += c.valor_restante; tot += (c.valor_carga || 0);
   });
   var h = '<div class="topo"><button class="rec" onclick="buscar(true)">Atualizar</button><button class="sair" onclick="sair()">Sair</button>' +
@@ -273,7 +273,9 @@ function telaAgora() {
         '<span>Valor das entregas que faltam <b>' + rs(c.valor_restante) + '</b></span>' +
         '<span>Peso que falta <b>' + n0(c.kg_restante) + ' kg</b></span></div>';
     }
-    if (c.km.saida) h += '<div class="lin" style="margin-top:4px;color:var(--cz)"><span>KM inicial ' + n0(c.km.saida) + (c.km.rodado ? ' · rodou ' + n0(c.km.rodado) + ' km' : '') + '</span></div>';
+    if (c.km.saida || kmDe(c).v) h += '<div class="lin" style="margin-top:4px;color:var(--cz)"><span>' +
+      (c.km.saida ? 'KM inicial ' + n0(c.km.saida) + (kmDe(c).v ? ' · ' : '') : '') +
+      (kmDe(c).v ? 'rodou ' + n1(kmDe(c).v) + ' km' + (kmDe(c).gps ? ' (GPS)' : '') : '') + '</span></div>';
     if (c.motorista) h += '<div class="gps ' + g.cls + '">' + g.t + '</div>';
     if (pb || oc) h += '<div class="alerta">' + (pb ? pb + ' problema(s) no checklist' : '') + (pb && oc ? ' · ' : '') + (oc ? oc + ' ocorrência(s) aberta(s)' : '') + '</div>';
     h += '</div>';
@@ -285,6 +287,15 @@ function telaAgora() {
 // ------------------------------------------------------------------ FICHA DO CAMINHAO
 function abrir(placa) { S.placa = placa; window.scrollTo(0, 0); telaFicha(); }
 function cam() { return cams().filter(function (c) { return c.placa === S.placa; })[0]; }
+// Luiz, 05/12: "km rodados 0" - o KM do painel so vem no fim da rota. Durante o dia vale o GPS (trajeto de hoje, km_vivo,
+// calculado na nuvem) ou a soma do GPS das rotas ja terminadas, o que for maior.
+function kmDe(c) {
+  var k = c.km || {}, r = Number(k.rodado || 0);
+  if (r) return { v: r, gps: false };
+  var g = Math.max(Number(String(k.gps || '').replace(',', '.')) || 0, Number(c.km_vivo || 0));
+  return { v: Math.round(g * 10) / 10, gps: g > 0 };
+}
+function n1(v) { return v >= 100 ? n0(v) : String(v).replace('.', ','); }
 // Luiz, 05/12: o numero da carga do sistema ao lado da etiqueta (a em rota; senao a ultima que saiu; senao a montando)
 function numCarga(c) {
   var cs = c.cargas || [], em = cs.filter(function (x) { return x.situacao === 'em_rota'; });
@@ -333,7 +344,7 @@ function atualizarFicha() {
     '<div class="num"><div class="v">' + c.rotas + '</div><div class="r">rotas hoje</div></div>' +
     '<div class="num"><div class="v" style="font-size:17px">' + (k.saida ? n0(k.saida) : '—') + '</div><div class="r">KM inicial</div></div>' +
     '<div class="num"><div class="v" style="font-size:17px">' + (k.chegada ? n0(k.chegada) : '—') + '</div><div class="r">KM final</div></div>' +
-    '<div class="num"><div class="v">' + (k.rodado ? n0(k.rodado) : (k.gps || '—')) + '</div><div class="r">km rodados' + (!k.rodado && k.gps ? ' (GPS)' : '') + '</div></div>' +
+    '<div class="num"><div class="v">' + (kmDe(c).v ? n1(kmDe(c).v) : '—') + '</div><div class="r">km rodados' + (kmDe(c).gps ? ' (GPS)' : '') + '</div></div>' +
     '</div><div class="nums" style="margin-top:10px">' +
     '<div class="num"><div class="v" style="font-size:17px">' + rs(c.valor_carga) + '</div><div class="r">valor da carga</div></div>' +
     '<div class="num"><div class="v" style="font-size:17px">' + n0(c.kg_carga) + ' kg</div><div class="r">peso total da carga</div></div>' +
