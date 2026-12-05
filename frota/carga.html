@@ -161,7 +161,11 @@ function mapaBase(m, chave, reserva) {
   GM.mapas.push(item);
   function trocar() {
     if (GM.falhou || !L.gridLayer.googleMutant) return;
-    item.g = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 20 }).addTo(m);
+    item.g = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 20, styles: [   // Luiz, 05/12: sem bar, restaurante, loja...
+      { featureType: 'poi.business', stylers: [{ visibility: 'off' }] },
+      { featureType: 'poi.attraction', stylers: [{ visibility: 'off' }] },
+      { featureType: 'poi.sports_complex', stylers: [{ visibility: 'off' }] },
+      { featureType: 'transit', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] }] }).addTo(m);
     m.removeLayer(reserva);
   }
   if (window.google && google.maps && google.maps.Map && L.gridLayer.googleMutant) { trocar(); return; }
