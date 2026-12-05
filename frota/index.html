@@ -156,7 +156,7 @@ function get(q) {
     return testeDados().then(function (d) {
       if (q.api === 'frota_hist') return { ok: true, historico: d.historico };
       if (q.api === 'frota_carga') return { ok: true, entregas: [], trilha: [], pos: null };
-      return { ok: true, nome: 'Luiz', em: new Date().toISOString(), loja: { lat: -21.788, lng: -46.561 }, caminhoes: d.agora };
+      return { ok: true, nome: 'Luiz', em: new Date().toISOString(), loja: { lat: -21.788, lng: -46.561 }, gmaps: d.gmaps || '', caminhoes: d.agora };
     });
   }
   return fetch(API + '?' + new URLSearchParams(q).toString()).then(function (r) { return r.json(); });
@@ -347,7 +347,7 @@ function telaFicha() {
   S.mapa = L.map('mapa', { zoomControl: false });
   S.mapa.attributionControl.setPrefix(false);
   // Luiz, 05/12: mapa com os bairros (de longe) e as ruas (de perto), igual o Google
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(S.mapa);
+  mapaBase(S.mapa, (S.dados && S.dados.gmaps) || '', L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }));
   var lj = (S.dados && S.dados.loja) || { lat: -21.788, lng: -46.561 };
   S.mapa.setView([lj.lat, lj.lng], 13);
   L.circleMarker([lj.lat, lj.lng], { radius: 7, color: '#CC0A1E', fillOpacity: 1 }).addTo(S.mapa).bindTooltip('Loja');
@@ -501,6 +501,39 @@ window.addEventListener('popstate', function () {
   if (S.ignPop) { S.ignPop = false; return; }
   var f = $('ped') || $('ent') || $('enth'); if (f) f.remove();
 });
+// Luiz, 05/12: mapa IGUAL o Google Maps (bairros de longe, ruas de perto). Comeca no mapa comum e troca para o Google
+// quando ele carrega; sem chave ou se o Google recusar (chave sem o "Maps JavaScript API"), volta para o mapa comum.
+var GM = { st: 0, fila: [], mapas: [], falhou: false };
+function mapaBase(m, chave, reserva) {
+  reserva.addTo(m);
+  if (!chave || GM.falhou) return;
+  var item = { m: m, reserva: reserva, g: null };
+  GM.mapas.push(item);
+  function trocar() {
+    if (GM.falhou || !L.gridLayer.googleMutant) return;
+    item.g = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 20 }).addTo(m);
+    m.removeLayer(reserva);
+  }
+  if (window.google && google.maps && google.maps.Map && L.gridLayer.googleMutant) { trocar(); return; }
+  GM.fila.push(trocar);
+  if (GM.st) return;
+  GM.st = 1;
+  window.gm_authFailure = function () {           // o Google recusou a chave: volta todos para o mapa comum
+    GM.falhou = true;
+    GM.mapas.forEach(function (x) { try { if (x.g) x.m.removeLayer(x.g); if (!x.m.hasLayer(x.reserva)) x.reserva.addTo(x.m); } catch (e) {} });
+  };
+  window._gmOk = function () {
+    var s2 = document.createElement('script');
+    s2.src = 'https://unpkg.com/leaflet.gridlayer.googlemutant@0.16.0/dist/Leaflet.GoogleMutant.js';
+    s2.onload = function () { var f = GM.fila; GM.fila = []; f.forEach(function (fn) { try { fn(); } catch (e) {} }); };
+    document.head.appendChild(s2);
+  };
+  var s = document.createElement('script');
+  s.async = true;
+  s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(chave) + '&callback=_gmOk&language=pt-BR&region=BR&loading=async';
+  s.onerror = function () { GM.falhou = true; };
+  document.head.appendChild(s);
+}
 function marcaCam(c, p) {
   var g = gpsTxt(p), m = g.min, ha = m > 15 ? (m < 60 ? 'há ' + m + ' min' : 'há ' + Math.floor(m / 60) + ' h') : '';
   return L.divIcon({ className: '', iconSize: [200, 70], iconAnchor: [100, 50], popupAnchor: [0, -50],
@@ -564,7 +597,7 @@ function telaMapa() {
   $('app').innerHTML = '<div class="barra-v"><div class="tt">Frota · mapa em tempo real</div><span id="mres" style="font-size:13px"></span></div><div id="mapaTodos"></div>' + abas();
   S.mapaT = L.map('mapaTodos', { zoomControl: false });
   S.mapaT.attributionControl.setPrefix(false);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(S.mapaT);
+  mapaBase(S.mapaT, (S.dados && S.dados.gmaps) || '', L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }));
   var lj = (S.dados && S.dados.loja) || { lat: -21.788, lng: -46.561 };
   S.mapaT.setView([lj.lat, lj.lng], 13);
   L.marker([lj.lat, lj.lng], { icon: icLoja(), zIndexOffset: 500 }).addTo(S.mapaT).bindPopup('Comercial Barbosa · Loja');
