@@ -221,6 +221,10 @@ function buscar(mostrar) {
     if (S.aba === 'agora' && !S.placa) telaAgora();
     else if (S.placa) atualizarFicha();
     else if (S.aba === 'mapa') desenharTodos();
+    else if (S.aba === 'hist' && S.hist) {          // entregas de hoje ao vivo no Historico
+      if ($('enth') && !$('ped')) verEntregasHist();
+      else if (!$('enth') && !$('ped') && !(document.activeElement && document.activeElement.tagName === 'SELECT')) desenharHist();
+    }
   }).catch(function () { if (mostrar && !S.dados) $('app').innerHTML = '<div class="carreg">Sem internet. <a href="#" onclick="buscar(true);return false">Tentar de novo</a></div>'; });
 }
 function abas() {
@@ -640,7 +644,7 @@ function desenharHist() {
   var eh = entregasHist(sel, pr), eht = eh.reduce(function (s, x) { return s + Number(x.valor || 0); }, 0);
   h += '<div class="rot">Entregas realizadas</div><div class="nums"><div class="num ok tq" onclick="verEntregasHist()" style="grid-column:1/-1">' +
     '<div class="v">' + eh.length + ' <span style="font-size:15px;font-weight:600">· ' + rs(eht) + '</span></div>' +
-    '<div class="r">' + (H.entregas ? 'pedidos entregues no período · toque para ver cada um' : 'a lista aparece quando a Logística mandar o histórico novo') + '</div></div></div>';
+    '<div class="r">pedidos entregues no período · toque para ver cada um</div></div></div>';
   var kd =(L_.km_dias || []).filter(function (x) { return no(x.dia); });
   h += '<div class="rot">KM por dia</div><div class="cx">' + (kd.length ? kd.map(function (x) {
     return '<div class="item"><div class="a"><div class="c">' + dataBR(x.dia) + ' · ' + esc(cap(x.motorista)) + '</div><div class="s">' + (x.rodado ? n0(x.rodado) + ' km' : (x.gps ? x.gps + ' km GPS' : '—')) + '</div></div>' +
@@ -670,9 +674,29 @@ function desenharHist() {
   $('app').innerHTML = h;
 }
 function normNome(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim(); }
+function hojeISO() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+// Luiz, 05/12: as entregas de HOJE vem dos dados ao vivo (2 min), nao do historico (20 min)
+function entregasHoje() {
+  var hj = hojeISO(), out = [];
+  cams().forEach(function (c) {
+    (c.lista || []).forEach(function (e) {
+      if (!/^entregue/i.test(String(e.situacao || ''))) return;
+      out.push({ dia: hj, hora: e.saiu || e.chegou || '', numero: e.numero, cliente: e.cliente, bairro: e.bairro, valor: e.valor,
+        motorista: c.motorista || '', placa: c.placa, carga: e.carga || '', ped: e.ped, oc: ocorrsDe(c, e.numero), vivo: true });
+    });
+  });
+  out.sort(function (a, b) { return String(b.hora).localeCompare(String(a.hora)); });
+  return out;
+}
+function todasEntregasHist() {
+  var hj = hojeISO(), vivo = entregasHoje();
+  var velhas = ((S.hist || {}).entregas || []).filter(function (e) { return String(e.dia || '').slice(0, 10) !== hj || !vivo.length; });
+  S.entH = vivo.concat(velhas);
+  return S.entH;
+}
 function entregasHist(sel, pr) {
   var a = normNome(sel.id);
-  return ((S.hist || {}).entregas || []).filter(function (e) {
+  return todasEntregasHist().filter(function (e) {
     var d = String(e.dia || '').slice(0, 10);
     if (!(d >= pr.de && d <= pr.ate)) return false;
     if (sel.tipo === 'caminhao') return String(e.placa || '').toUpperCase() === String(sel.id).toUpperCase();
@@ -694,9 +718,9 @@ function verEntregasHist() {
     '<div class="nums"><div class="num ok"><div class="v">' + ls.length + '</div><div class="r">entregas realizadas</div></div>' +
     '<div class="num ok"><div class="v" style="font-size:17px">' + rs(tot) + '</div><div class="r">valor dos pedidos entregues</div></div></div>' +
     '<div class="rot">Da mais recente para a mais antiga</div><div class="cx">';
-  if (!ls.length) h += '<div class="vazio" style="padding:18px">' + (S.hist.entregas ? 'Nenhuma entrega no período.' : 'A lista aparece quando a Logística do computador principal mandar o histórico novo (a cada 20 min).') + '</div>';
+  if (!ls.length) h += '<div class="vazio" style="padding:18px">' + (S.hist.entregas || x.pr.ate === hojeISO() ? 'Nenhuma entrega no período.' : 'Os dias anteriores aparecem quando a Logística do computador principal mandar o histórico novo (a cada 20 min).') + '</div>';
   ls.forEach(function (e) {
-    var i = S.hist.entregas.indexOf(e), oc = (e.oc || []).length;
+    var i = S.entH.indexOf(e), oc = (e.oc || []).length;
     h += '<div class="item tq" onclick="verPedidoHist(' + i + ')"><div class="a"><div class="c">' + esc(cap(e.cliente)) + '</div><div class="s ok">' + dataBR(e.dia) + (e.hora ? ' ' + esc(e.hora) : '') + '</div></div>' +
       '<div class="d">Pedido ' + esc(e.numero) + (e.bairro ? ' · ' + esc(cap(e.bairro)) : '') + ' · ' + rs(e.valor) + '</div>' +
       '<div class="d" style="color:var(--tx)">' + esc(e.motorista ? curto(e.motorista) : 'Sem motorista') + (e.placa ? ' · ' + esc(e.placa) : '') + '</div>' +
@@ -707,7 +731,7 @@ function verEntregasHist() {
   camada('enth', h, 21, false);
 }
 function verPedidoHist(i) {
-  var e = ((S.hist || {}).entregas || [])[i]; if (!e) return;
+  var e = (S.entH || [])[i]; if (!e) return;
   var cm = cams().filter(function (x) { return x.placa === e.placa; })[0] || {};
   mostrarPedido({ numero: e.numero, cliente: e.cliente, valor: e.valor, carga: e.carga, situacao: 'Entregue', ped: e.ped, dia: e.dia, hora: e.hora },
     { placa: e.placa, apelido: cm.apelido || '', motorista: e.motorista }, e.oc || []);
