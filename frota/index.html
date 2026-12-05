@@ -258,13 +258,14 @@ function telaAgora() {
     h += '<div class="cam' + (c.sit === 'sem' ? ' parado' : '') + '" onclick="abrir(\'' + c.placa + '\')"><div class="l1"><div>' +
       '<div class="nm">' + esc(cap(c.apelido) || c.placa) + ' <span class="pl">' + esc(c.placa) + '</span></div>' +
       '<div class="mo">' + esc(cap(c.motorista) || 'Sem motorista') + '</div></div>' +
-      '<span class="sit ' + c.sit + '">' + esc(c.situacao) + '</span></div>';
+      '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0">' +
+      (numCarga(c) ? '<span style="font-size:13px;font-weight:700;color:var(--cz)">Carga ' + esc(numCarga(c)) + '</span>' : '') +
+      '<span class="sit ' + c.sit + '">' + esc(c.situacao) + '</span></div></div>';
     if (c.entregas || c.esperando) {
       h += '<div class="prog"><i style="width:' + pc + '%"></i></div><div class="lin">' +
         '<span><b>' + c.entregues + '</b> de <b>' + c.entregas + '</b> entregas</span>' +
         (c.restantes ? '<span>faltam <b>' + c.restantes + '</b></span>' : '') +
         (c.voltaram ? '<span style="color:var(--vm)">voltaram <b>' + c.voltaram + '</b></span>' : '') +
-        (c.rotas ? '<span><b>' + c.rotas + '</b> ' + (c.rotas > 1 ? 'rotas' : 'rota') + '</span>' : '') +
         (c.esperando ? '<span style="color:var(--lj)"><b>' + c.esperando + '</b> carga aguardando</span>' : '') + '</div>';
       if (c.valor_carga) h += '<div class="lin" style="margin-top:6px"><span>Valor da carga <b>' + rs(c.valor_carga) + '</b></span>' +
         '<span>Peso total da carga <b>' + n0(c.kg_carga) + ' kg</b></span></div>' +
@@ -284,6 +285,12 @@ function telaAgora() {
 // ------------------------------------------------------------------ FICHA DO CAMINHAO
 function abrir(placa) { S.placa = placa; window.scrollTo(0, 0); telaFicha(); }
 function cam() { return cams().filter(function (c) { return c.placa === S.placa; })[0]; }
+// Luiz, 05/12: o numero da carga do sistema ao lado da etiqueta (a em rota; senao a ultima que saiu; senao a montando)
+function numCarga(c) {
+  var cs = c.cargas || [], em = cs.filter(function (x) { return x.situacao === 'em_rota'; });
+  var x = em[em.length - 1] || cs.filter(function (x) { return x.situacao !== 'montando'; }).slice(-1)[0] || cs.slice(-1)[0];
+  return x ? String(x.numero || '') : '';
+}
 function cargaDoMapa(c) {
   var em = (c.cargas || []).filter(function (x) { return x.situacao === 'em_rota'; });
   var x = em[em.length - 1] || (c.cargas || []).filter(function (x) { return x.situacao !== 'montando'; }).slice(-1)[0];
