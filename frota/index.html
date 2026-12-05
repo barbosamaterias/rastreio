@@ -91,9 +91,9 @@ h1 { font-size:22px; margin:4px 0 2px; font-weight:700; }
         padding:6px 8px calc(6px + env(safe-area-inset-bottom)); z-index:6; }
 .abas button { flex:1; background:none; padding:9px 4px; font-size:14px; font-weight:600; color:var(--cz); border-radius:12px; }
 .abas button.on { color:var(--vm); background:var(--vmc); }
-.tagm { background:var(--vm); color:#fff; font-weight:700; border-radius:6px; padding:2px 6px; font-size:12px; white-space:nowrap;
+.tagm { background:#1D4ED8; color:#fff; font-weight:700; border-radius:6px; padding:2px 6px; font-size:12px; white-space:nowrap;
         border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.35); }
-.tagm.parado { background:#475467; } .tagm.velho { background:var(--lj); }
+.tagm .ha { font-weight:400; opacity:.85; }   /* 05/12 (Luiz): tudo azul; GPS antigo diz "ha X min" */
 /* 05/12 (Luiz): mapa da frota igual ao da Logistica - nome em cima e o caminhao AZUL embaixo */
 .mcam { display:flex; flex-direction:column; align-items:center; width:160px; }
 .mcam .tagm { margin-bottom:4px; }
@@ -103,7 +103,7 @@ h1 { font-size:22px; margin:4px 0 2px; font-weight:700; }
 @keyframes anel { 0% { transform:scale(.5); opacity:1; } 100% { transform:scale(1.25); opacity:0; } }
 .caminhao .corpo { position:relative; width:40px; height:40px; box-sizing:border-box; border-radius:50%; background:#1D4ED8;
                    border:3px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; }
-.caminhao.velho .anel { display:none; } .caminhao.velho .corpo { background:#7C8DB5; }
+.caminhao.velho .anel { display:none; }
 .pin { background:#fff; color:var(--az); border:2px solid var(--az); border-radius:50%; width:24px; height:24px; font-size:12px; font-weight:700;
        display:flex; align-items:center; justify-content:center; }
 .pin.ok { background:var(--vd); color:#fff; border-color:var(--vd); }
@@ -493,10 +493,10 @@ window.addEventListener('popstate', function () {
   var f = $('ped') || $('ent'); if (f) f.remove();
 });
 function marcaCam(c, p) {
-  var g = gpsTxt(p), cls = g.min > 15 ? 'velho' : (Number(p.vel || 0) > 3 ? '' : 'parado');
-  return L.divIcon({ className: '', iconSize: [160, 70], iconAnchor: [80, 50], popupAnchor: [0, -50],
-    html: '<div class="mcam"><div class="tagm ' + cls + '">' + esc((cap(c.apelido) || c.placa).split(' ')[0]) +
-      (c.motorista ? ' · ' + esc(curto(c.motorista).split(' ')[0]) : '') + '</div>' +
+  var g = gpsTxt(p), m = g.min, ha = m > 15 ? (m < 60 ? 'há ' + m + ' min' : 'há ' + Math.floor(m / 60) + ' h') : '';
+  return L.divIcon({ className: '', iconSize: [200, 70], iconAnchor: [100, 50], popupAnchor: [0, -50],
+    html: '<div class="mcam" style="width:200px"><div class="tagm">' + esc((cap(c.apelido) || c.placa).split(' ')[0]) +
+      (c.motorista ? ' · ' + esc(curto(c.motorista).split(' ')[0]) : '') + (ha ? ' <span class="ha">· ' + ha + '</span>' : '') + '</div>' +
       '<div class="caminhao' + (g.min > 15 ? ' velho' : '') + '"><div class="anel"></div><div class="corpo">' +
       '<svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M2 5h12v10H2zM14 8h4.5L22 11.5V15h-8z"/>' +
       '<circle cx="6" cy="17" r="2.2"/><circle cx="17.5" cy="17" r="2.2"/></svg></div></div></div>' });
@@ -563,11 +563,17 @@ function telaMapa() {
 }
 function desenharTodos() {
   if (!S.mapaT) return;
-  var pts = [], n = 0;
-  cams().forEach(function (c) {
-    var p = c.pos;
-    if (!p || !p.lat || gpsTxt(p).min > 720) return;           // GPS de mais de 12 h nao aparece
-    n++;
+  var pts = [], n = 0, usados = {}, vivo = 0;
+  // 05/12: o mesmo celular (motorista) em dois caminhoes -> fica so no caminhao que tem entrega hoje
+  var lista = cams().slice().sort(function (a, b) { return (b.lista || []).length - (a.lista || []).length; });
+  lista.forEach(function (c) {
+    var p = c.pos, k = c.motorista_app || '';
+    if (!p || !p.lat || gpsTxt(p).min > 720 || (k && usados[k])) {   // GPS de mais de 12 h nao aparece
+      if (S.marcas[c.placa]) { S.mapaT.removeLayer(S.marcas[c.placa]); delete S.marcas[c.placa]; }
+      return;
+    }
+    if (k) usados[k] = 1;
+    n++; if (gpsTxt(p).min <= 15) vivo++;
     var ll = [Number(p.lat), Number(p.lng)], g = gpsTxt(p);
     var pop = '<b>' + esc(cap(c.apelido) || c.placa) + '</b> · ' + esc(c.placa) + '<br>' + esc(cap(c.motorista)) + '<br>' + esc(c.situacao) +
       (c.entregas ? '<br>' + c.entregues + ' de ' + c.entregas + ' entregas · faltam ' + c.restantes : '') + '<br>' + esc(g.t) +
@@ -576,7 +582,7 @@ function desenharTodos() {
     else S.marcas[c.placa].setLatLng(ll).setIcon(marcaCam(c, p)).setPopupContent(pop);
     pts.push(ll);
   });
-  if ($('mres')) $('mres').textContent = n + ' com GPS';
+  if ($('mres')) $('mres').textContent = vivo + ' de ' + n + ' ao vivo';
   if (S.primeiroT && pts.length) { S.primeiroT = false; S.mapaT.fitBounds(L.latLngBounds(pts.concat([[S.dados.loja.lat, S.dados.loja.lng]])).pad(0.15)); }
 }
 
