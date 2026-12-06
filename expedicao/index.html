@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#CC0A1E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Expedição">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../separacao/icone-180.png">
+<link rel="icon" href="../separacao/icone-192.png">
+<title>Expedição · Comercial Barbosa</title>
+<!-- App de TROCAS E DEVOLUCOES (Luiz, 06/12/2026): o vendedor inicia uma troca, filtra o cliente, ve tudo que ele
+     comprou e se esta no prazo, escolhe os produtos, bipa (nao obrigatorio), tira no minimo 2 fotos e grava como
+     Troca, Devolucao ou Mercadoria com defeito. So na loja (o cliente traz o produto). A Logistica cria a solicitacao
+     e o orcamento TROCA no UniPlus; defeito avisa tambem o programa de Compras. Nuvem: script "Rastreio Motoristas Barbosa". -->
+<style>
+:root { --vm:#CC0A1E; --vme:#A50818; --vmc:#FDECEE; --vd:#0F7B45; --vdc:#E8F5EE; --az:#1D4E89; --azc:#EAF1FA;
+        --lj:#B45309; --ljc:#FEF3E7; --rx:#5B3FD9; --rxc:#EFEBFD; --tx:#1F2328; --cz:#6E7781; --cf:#F4F5F7; --ln:#E6E8EB; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body { margin:0; background:#fff; color:var(--tx); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; }
+body { padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
+button { font:inherit; border:0; cursor:pointer; }
+.topo { background:var(--vm); color:#fff; padding:calc(48px + env(safe-area-inset-top)) 18px 14px; position:relative; text-align:center; }
+.topo img { height:80px; max-width:86%; display:block; margin:0 auto 8px; }
+.topo .app { font-size:18px; letter-spacing:4px; font-weight:800; }
+.topo .sair, .topo .rec { position:absolute; top:calc(12px + env(safe-area-inset-top)); background:rgba(255,255,255,.16); color:#fff; border-radius:20px; padding:6px 12px; font-size:13px; }
+.topo .sair { right:12px; } .topo .rec { left:12px; }
+.wrap { padding:18px 18px 0; max-width:640px; margin:0 auto; }
+h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
+.sub { color:var(--cz); font-size:15px; margin:0 0 14px; }
+.cartao { background:#fff; border:1px solid var(--ln); border-radius:16px; padding:14px 16px; margin-bottom:12px; }
+.rot { font-size:12px; color:var(--cz); letter-spacing:.6px; font-weight:600; text-transform:uppercase; margin:18px 2px 8px; }
+.campo { display:block; width:100%; font-size:17px; padding:13px 14px; border-radius:12px; border:0; background:var(--cf); margin:6px 0 14px; color:var(--tx); font-family:inherit; }
+.lbl { font-size:13px; color:var(--cz); }
+.bt { display:block; width:100%; background:var(--vm); color:#fff; font-size:17px; font-weight:600; padding:15px; border-radius:14px; }
+.bt:active { background:var(--vme); }
+.bt.sec { background:var(--cf); color:var(--tx); }
+.bt.vd { background:var(--vd); }
+.bt[disabled] { opacity:.45; }
+.msg { color:var(--vm); font-size:14px; min-height:18px; margin:8px 2px; }
+.barra { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--ln); padding:12px 18px calc(12px + env(safe-area-inset-bottom)); }
+.barra .in { max-width:640px; margin:0 auto; display:flex; gap:10px; }
+.vazio { text-align:center; color:var(--cz); padding:30px 10px; font-size:15px; }
+.carreg { text-align:center; color:var(--cz); padding:30px; font-size:15px; }
+.toast { position:fixed; left:50%; bottom:calc(110px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#1F2328; color:#fff; padding:11px 16px; border-radius:12px; font-size:14px; z-index:20; max-width:90%; text-align:center; }
+.fundo { position:fixed; inset:0; background:rgba(15,20,25,.45); display:flex; align-items:flex-end; justify-content:center; z-index:9; }
+.jan { background:#fff; width:100%; max-width:640px; border-radius:20px 20px 0 0; padding:20px 18px calc(18px + env(safe-area-inset-bottom)); max-height:92vh; overflow:auto; }
+.jan h2 { margin:0 0 4px; font-size:19px; }
+/* inicio */
+.grande { position:relative; border-radius:18px; padding:22px 44px 22px 18px; margin-bottom:14px; cursor:pointer; background:var(--vm); color:#fff; }
+.grande .gt { font-size:20px; font-weight:700; } .grande .gs { font-size:15px; margin-top:4px; opacity:.9; }
+.grande .seta { position:absolute; right:16px; top:50%; transform:translateY(-50%); font-size:34px; font-weight:300; opacity:.8; }
+/* lista de clientes / pedidos */
+.li { display:flex; gap:12px; align-items:center; padding:13px 2px; border-top:1px solid var(--ln); cursor:pointer; }
+.li:first-child { border-top:0; }
+.li .t { font-weight:600; font-size:16px; } .li .d { color:var(--cz); font-size:14px; margin-top:2px; }
+.li .f { flex:1; } .li .seta2 { color:var(--cz); font-size:24px; }
+.chip { display:inline-block; font-size:12px; font-weight:700; padding:3px 9px; border-radius:20px; margin-top:6px; }
+.chip.ok { background:var(--vdc); color:var(--vd); } .chip.nao { background:var(--vmc); color:var(--vm); } .chip.cz { background:var(--cf); color:var(--cz); }
+.ped.fora { opacity:.6; }
+.clic { background:var(--azc); color:var(--az); border-radius:14px; padding:12px 14px; margin-bottom:12px; }
+.clic b { font-size:16px; }
+/* itens */
+.it { display:flex; align-items:center; gap:10px; padding:12px 0; border-top:1px solid var(--ln); cursor:pointer; }
+.it:first-child { border-top:0; }
+.it .nm { flex:1; font-size:15px; } .it .cd { font-size:12px; color:var(--cz); margin-top:2px; }
+.it .qt { font-weight:700; font-size:15px; white-space:nowrap; text-align:right; } .it .un { font-weight:400; font-size:12px; color:var(--cz); }
+.it.bloq { opacity:.45; cursor:default; }
+.it.esc { background:var(--vdc); margin:0 -10px; padding:12px 10px; border-radius:10px; border-top-color:transparent; }
+.it.esc .nm { color:var(--vd); font-weight:600; }
+.tagb { font-size:11px; font-weight:700; letter-spacing:.4px; border-radius:6px; padding:1px 6px; margin-left:6px; }
+.tagb.bip { color:var(--vd); background:#d5efe0; } .tagb.nb { color:var(--az); background:var(--azc); } .tagb.x { color:var(--vm); background:var(--vmc); }
+/* quantidade */
+.qtd { display:flex; align-items:center; justify-content:center; gap:14px; margin:14px 0; }
+.qtd button { width:52px; height:52px; border-radius:50%; background:var(--cf); font-size:26px; font-weight:600; }
+.qtd input { width:110px; text-align:center; font-size:26px; font-weight:700; border:0; background:var(--cf); border-radius:12px; padding:8px; }
+/* tipo */
+.tipos { display:flex; flex-direction:column; gap:10px; margin:6px 0 14px; }
+.tp { border:2px solid var(--ln); border-radius:14px; padding:13px 14px; cursor:pointer; display:flex; gap:12px; align-items:center; }
+.tp .rd { width:22px; height:22px; border-radius:50%; border:2px solid #C4C9D0; flex:none; } .tp.on .rd { border:7px solid var(--vm); } .tp.on.def .rd { border-color:var(--lj); } .tp .tt { font-weight:700; font-size:16px; } .tp .ts { font-size:13px; color:var(--cz); margin-top:2px; }
+.tp.on { border-color:var(--vm); background:var(--vmc); } .tp.on.def { border-color:var(--lj); background:var(--ljc); }
+/* fotos */
+.fotos { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 6px; }
+.ft { width:84px; height:84px; border-radius:12px; background:var(--cf) center/cover; position:relative; }
+.ft .st { position:absolute; left:4px; bottom:4px; font-size:11px; font-weight:700; color:#fff; background:rgba(0,0,0,.55); border-radius:6px; padding:1px 5px; }
+.ft .x { position:absolute; right:-6px; top:-6px; width:24px; height:24px; border-radius:50%; background:#1F2328; color:#fff; font-size:14px; line-height:24px; text-align:center; }
+.ft.add { display:flex; align-items:center; justify-content:center; font-size:30px; color:var(--cz); border:2px dashed #C4C9D0; background:#fff; cursor:pointer; }
+.avf { font-size:14px; font-weight:600; border-radius:10px; padding:9px 11px; margin-bottom:8px; }
+.avf.falta { background:#fff6d6; color:#7a5a00; } .avf.ok { background:var(--vdc); color:var(--vd); }
+.resumo { background:var(--cf); border-radius:14px; padding:12px 14px; margin-bottom:12px; font-size:15px; }
+.resumo .l { display:flex; justify-content:space-between; gap:10px; padding:3px 0; }
+.feito { text-align:center; padding:26px 6px 10px; }
+.feito .ok { width:76px; height:76px; border-radius:50%; background:var(--vd); color:#fff; font-size:42px; line-height:76px; margin:0 auto 12px; }
+/* bipar */
+.cam { position:relative; background:#000; border-radius:14px; overflow:hidden; aspect-ratio:4/3; margin:10px 0 12px; }
+.cam video { width:100%; height:100%; object-fit:cover; display:block; transform-origin:center; }
+.cam .zoom { position:absolute; top:8px; left:0; right:0; display:flex; justify-content:center; gap:6px; }
+.cam .zoom button { background:rgba(0,0,0,.55); color:#fff; border-radius:16px; padding:6px 12px; font-size:14px; font-weight:700; }
+.cam .zoom button.on { background:#fff; color:#000; }
+.cam .mira { position:absolute; left:10%; right:10%; top:42%; height:16%; border:3px solid rgba(255,255,255,.9); border-radius:10px; box-shadow:0 0 0 999px rgba(0,0,0,.25); }
+.cam .linha { position:absolute; left:12%; right:12%; top:50%; height:2px; background:#FF3B30; }
+.cam .st { position:absolute; left:0; right:0; bottom:8px; text-align:center; color:#fff; font-size:13px; }
+.res { border-radius:12px; padding:12px 14px; font-weight:600; font-size:15px; margin-bottom:10px; display:none; }
+.res.erro { display:block; background:var(--vmc); color:var(--vm); }
+.dig { display:flex; gap:8px; } .dig .campo { margin:0; flex:1; } .dig button { background:var(--az); color:#fff; border-radius:12px; padding:0 16px; font-weight:600; }
+.espera { text-align:center; padding:34px 10px; color:var(--cz); }
+.espera .roda { width:38px; height:38px; border:4px solid var(--ln); border-top-color:var(--vm); border-radius:50%; margin:0 auto 14px; animation:gira 0.9s linear infinite; }
+@keyframes gira { to { transform:rotate(360deg); } }
+.hist .li { cursor:default; }
+</style>
+</head>
+<body>
+<div id="app"><div class="carreg">Carregando…</div></div>
+<script>
+var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIMMUMgVPXfPpQd_RYVJ8ig-BKM8I3RWjIa5lWVI/exec';
+var LOGO = '../separacao/logo.png';
+var S = { t: localStorage.getItem('trc_t') || '', nome: localStorage.getItem('trc_nome') || '', todos: localStorage.getItem('trc_todos') === '1',
+          cfg: { prazo: 7 }, cur: lerJ('trc_cur', null), hist: lerJ('trc_hist', []), tela: 'inicio' };
+function lerJ(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+function salvar() { localStorage.setItem('trc_cur', JSON.stringify(S.cur)); localStorage.setItem('trc_hist', JSON.stringify(S.hist.slice(0, 30))); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function $(id) { return document.getElementById(id); }
+function toast(t) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3500); }
+function br(v) { return 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function qtdTxt(q) { q = Number(q || 0); return (Math.round(q * 1000) / 1000).toString().replace('.', ','); }
+function dbr(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? m[3] + '/' + m[2] + '/' + m[1].slice(2) : ''; }
+function primeiro(n) { return String(n || '').toLowerCase().split(' ').map(function (p) { return p.charAt(0).toUpperCase() + p.slice(1); }).join(' '); }
+function topo(botoes, volta) {
+  return '<div class="topo">' + (volta ? '<button class="rec" onclick="' + volta + '">‹ Voltar</button>' : '') +
+    (botoes ? '<button class="sair" onclick="sair()">Sair</button>' : '') +
+    '<img src="' + LOGO + '" alt="Comercial Barbosa"><div class="app">EXPEDIÇÃO</div></div>';
+}
+
+// ?teste no endereco = dados de teste, nada vai para a nuvem
+var TESTE = /[?&#]teste/.test(location.href);
+var FICT = {
+  clientes: [{ cod: '1201', nome: 'MARIA APARECIDA SOUZA', doc: '123.456.789-00', bairro: 'JD QUISISANA', cidade: 'POÇOS DE CALDAS' },
+             { cod: '1388', nome: 'MARIA HELENA COSTA', doc: '', bairro: 'CENTRO', cidade: 'POÇOS DE CALDAS' }],
+  compras: { cliente: { cod: '1201', nome: 'MARIA APARECIDA SOUZA', doc: '123.456.789-00' }, prazo: 7, erro: '', consultado_em: '2026-12-06 10:00:00',
+    pedidos: [
+      { numero: '508700', data: '2026-12-04', valor: 412.8, entregue_em: '2026-12-05 10:12', dias: 1, dentro: true, prazo: 7, vendedor: 'VICTOR ALVES', itens: [
+        { cod: '40641', nome: 'JOELHO 90 ESGOTO 50 MM FORTLEV', qtd: 5, un: 'PC', preco: 3.9, ja_pedido: 0, b: ['7898543594109'] },
+        { cod: '1671', nome: 'CHAPIX PVA 3,600 LT QUARTZOLIT', qtd: 2, un: 'GAL', preco: 89.9, ja_pedido: 1, b: ['7894174213396'] },
+        { cod: '9001', nome: 'BASE SUVINIL FOSCO A 3,2L', qtd: 1, un: 'GL', preco: 120, ja_pedido: 0, batida: true, b: [] },
+        { cod: '257', nome: 'TUBO ESGOTO PVC 50 MM (METRO)', qtd: 6, un: 'M', preco: 12.5, ja_pedido: 0, b: [] }] },
+      { numero: '507990', data: '2026-11-20', valor: 99, entregue_em: '', dias: 16, dentro: false, prazo: 7, vendedor: 'MAICON', itens: [
+        { cod: '1825', nome: 'COLA PVC 175 GR COM PINCEL KRONA', qtd: 1, un: 'UN', preco: 18, ja_pedido: 0, b: ['7897801302661'] }] },
+      { numero: '508102', data: '2026-12-03', valor: 2833.84, entregue_em: '', dias: 3, dentro: false, encomenda: true, prazo: 7, vendedor: 'LEANDRO ZANETTI', itens: [
+        { cod: '5120', nome: 'PORCELANATO 80X80 CINZA (ENCOMENDA)', qtd: 20, un: 'M2', preco: 79.9, ja_pedido: 0, b: [] }] }] }
+};
+function get(q) {
+  if (TESTE) {
+    if (q.api === 'trc_nomes') return Promise.resolve({ ok: true, nomes: ['VICTOR ALVES', 'MAICON'] });
+    if (q.api === 'trc_sal') return Promise.resolve({ ok: true, nome: q.nome, tipo: 'v', k: q.nome });
+    if (q.api === 'trc_config') return Promise.resolve({ ok: true, nome: S.nome, todos: true, config: { prazo: 7 } });
+    if (q.api === 'trc_resposta') return new Promise(function (ok) { setTimeout(function () {
+      ok({ ok: true, pronto: true, resposta: q.id === 'cli' ? { clientes: FICT.clientes, erro: '' } : JSON.parse(JSON.stringify(FICT.compras)) }); }, 900); });
+  }
+  return fetch(API + '?' + new URLSearchParams(q).toString()).then(function (r) { return r.json(); });
+}
+function post(o) {
+  if (TESTE) {
+    if (o.acao === 'trc_login') return Promise.resolve({ ok: true, t: 'teste', nome: o.nome, todos: true });
+    if (o.acao === 'trc_buscar') return Promise.resolve({ ok: true, id: o.tipo === 'clientes' ? 'cli' : 'cmp' });
+    if (o.acao === 'trc_foto') return new Promise(function (ok) { setTimeout(function () { ok({ ok: true, url: 'https://drive.google.com/teste', id: 'x' + Date.now() }); }, 700); });
+    return Promise.resolve({ ok: true, id: 'TA-teste' });
+  }
+  return fetch(API, { method: 'POST', body: JSON.stringify(o) }).then(function (r) { return r.json(); });
+}
+function sessaoCaiu(r) { if (r && r.erro === 'sessao') { S.t = ''; localStorage.removeItem('trc_t'); toast('Entre de novo.'); telaEntrar(); return true; } return false; }
+
+// ------------------------------------------------------------------ entrada (mesmo nome e senha do Gestao)
+function hexBytes(h) { var a = new Uint8Array(h.length / 2); for (var i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
+function bytesHex(b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+function pbkdf2(senha, sal) {
+  var enc = new TextEncoder();
+  return crypto.subtle.importKey('raw', enc.encode(senha), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+    return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: hexBytes(sal), iterations: 200000, hash: 'SHA-256' }, k, 256);
+  }).then(bytesHex);
+}
+function sha256(txt) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)).then(bytesHex); }
+function telaEntrar() {
+  $('app').innerHTML = topo(false) + '<div class="wrap"><h1>Entrar</h1><p class="sub">O mesmo nome e senha do programa Gestão (vendedores).</p>' +
+    '<label class="lbl">Seu nome</label><select id="u" class="campo"><option value="">Carregando…</option></select>' +
+    '<label class="lbl">Senha</label><input id="s" class="campo" type="password" autocomplete="current-password">' +
+    '<button class="bt" id="be" onclick="entrar()">Entrar</button><div class="msg" id="m"></div></div>';
+  get({ api: 'trc_nomes' }).then(function (d) {
+    $('u').innerHTML = '<option value="">Escolha o seu nome</option>' + ((d && d.nomes) || []).map(function (n) {
+      return '<option' + (n === S.nome ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
+  }).catch(function () { $('m').textContent = 'Sem internet. Tente de novo.'; });
+  $('s').addEventListener('keydown', function (e) { if (e.key === 'Enter') entrar(); });
+}
+function entrar() {
+  var nome = $('u').value, senha = $('s').value;
+  if (!nome) { $('m').textContent = 'Escolha o seu nome.'; return; }
+  if (!senha.trim()) { $('m').textContent = 'Digite a senha.'; return; }
+  $('be').disabled = true; $('m').textContent = 'Entrando…';
+  get({ api: 'trc_sal', nome: nome }).then(function (d) {
+    if (!d.ok) throw new Error('Usuário não encontrado.');
+    // vendedor: igual o Gestao (sha256); supervisor / usuario da Logistica: igual a Separacao (pbkdf2, sem espacos)
+    return d.tipo === 'v' ? sha256('barbosa|' + d.k + '|' + senha.trim()) : pbkdf2(senha.replace(/\s+/g, ''), d.sal);
+  }).then(function (h) { return post({ acao: 'trc_login', nome: nome, h: h }); }).then(function (r) {
+    if (!r.ok) throw new Error(r.erro === 'senha' ? 'Senha errada (a mesma do Gestão). Esqueceu? Peça para a logística zerar.' : 'Não consegui entrar.');
+    S.t = r.t; S.nome = r.nome; S.todos = !!r.todos;
+    localStorage.setItem('trc_t', r.t); localStorage.setItem('trc_nome', r.nome); localStorage.setItem('trc_todos', r.todos ? '1' : '');
+    telaInicio();
+  }).catch(function (e) { $('be').disabled = false; $('m').textContent = e.message || 'Sem internet. Tente de novo.'; });
+}
+function sair() {
+  if (!confirm('Sair do app?')) return;
+  localStorage.removeItem('trc_t'); S.t = ''; telaEntrar();
+}
+
+// ------------------------------------------------------------------ inicio
+function telaInicio() {
+  S.tela = 'inicio'; window.scrollTo(0, 0);
+  var h = topo(true) + '<div class="wrap"><h1>Olá, ' + esc(primeiro(S.nome).split(' ')[0]) + '</h1><p class="sub">Troca, devolução ou mercadoria com defeito — com o cliente e o produto aqui na loja.</p>';
+  if (S.cur && S.cur.cliente) {
+    h += '<div class="grande" style="background:var(--lj)" onclick="continuar()"><div class="gt">Continuar a troca</div><div class="gs">' +
+      esc(S.cur.cliente.nome) + (S.cur.pedido ? ' · pedido ' + esc(S.cur.pedido) : '') + '</div><div class="seta">›</div></div>';
+  }
+  h += '<div class="grande" onclick="novaTroca()"><div class="gt">Iniciar uma nova troca</div><div class="gs">Buscar o cliente e ver o que ele comprou</div><div class="seta">›</div></div>';
+  var hoje = new Date().toISOString().slice(0, 10), hs = S.hist.filter(function (x) { return String(x.em || '').slice(0, 10) === hoje; });
+  h += '<div class="rot">Gravadas hoje neste celular</div><div class="cartao hist">' + (hs.length ? hs.map(function (x) {
+    return '<div class="li"><div class="f"><div class="t">' + esc(TIPO_NOME[x.tipo] || x.tipo) + ' · ' + esc(x.cliente) + '</div><div class="d">Pedido ' + esc(x.pedido) + ' · ' +
+      esc(x.resumo) + ' · ' + esc(String(x.em).slice(11, 16)) + '</div></div></div>'; }).join('') : '<div class="vazio">Nenhuma ainda.</div>') + '</div></div>';
+  $('app').innerHTML = h;
+  get({ api: 'trc_config', t: S.t }).then(function (d) { if (sessaoCaiu(d)) return; if (d.ok) { S.cfg = d.config || S.cfg; S.todos = !!d.todos; } }).catch(function () {});
+}
+function novaTroca() {
+  if (S.cur && S.cur.cliente && !confirm('Começar outra? A troca que estava em andamento será descartada.')) return;
+  S.cur = { etapa: 'busca', busca: '', cliente: null, res: null, pedido: '', qtd: {}, bip: {}, tipo: '', motivo: '', fotos: [] };
+  salvar(); telaBusca();
+}
+function continuar() {
+  var c = S.cur; if (!c) return telaInicio();
+  if (c.etapa === 'final') return telaFinal();
+  if (c.etapa === 'itens' && c.res) return telaItens();
+  if (c.res) return telaCompras();
+  telaBusca();
+}
+
+// ------------------------------------------------------------------ busca (a Logistica consulta o UniPlus)
+function telaBusca() {
+  S.tela = 'busca'; S.cur.etapa = 'busca'; salvar(); window.scrollTo(0, 0);
+  $('app').innerHTML = topo(true, 'telaInicio()') + '<div class="wrap"><h1>Buscar o cliente</h1>' +
+    '<p class="sub">Número do pedido, CPF/CNPJ, código ou o NOME do cliente.</p>' +
+    '<input id="b" class="campo" autocomplete="off" placeholder="ex.: 508700, 123.456.789-00 ou Maria Souza" value="' + esc(S.cur.busca || '') + '">' +
+    '<button class="bt" id="bb" onclick="buscar()">Buscar</button><div class="msg" id="m"></div><div id="res"></div></div>';
+  $('b').addEventListener('keydown', function (e) { if (e.key === 'Enter') buscar(); });
+  setTimeout(function () { try { $('b').focus(); } catch (e) {} }, 200);
+}
+function buscar() {
+  var b = $('b').value.trim(); if (!b) { $('m').textContent = 'Digite o pedido, CPF/CNPJ, código ou nome.'; return; }
+  S.cur.busca = b; salvar();
+  var porNome = /[a-zA-ZÀ-ú]/.test(b);
+  if (porNome && b.replace(/\s/g, '').length < 3) { $('m').textContent = 'Digite pelo menos 3 letras do nome.'; return; }
+  $('m').textContent = '';
+  consultar(porNome ? 'clientes' : 'compras', b, $('res'), function (r) { porNome ? mostrarClientes(r) : chegouCompras(r); });
+}
+// manda a busca para a fila e espera a Logistica responder (normalmente 5 a 20 s)
+function consultar(tipo, busca, onde, pronto) {
+  var bt = $('bb'); if (bt) bt.disabled = true;
+  onde.innerHTML = '<div class="espera"><div class="roda"></div>Consultando o UniPlus…<br><span style="font-size:13px">pode levar até 1 minuto</span></div>';
+  var inicio = Date.now();
+  post({ acao: 'trc_buscar', t: S.t, tipo: tipo, busca: busca }).then(function (r) {
+    if (sessaoCaiu(r)) return;
+    if (!r.ok) throw new Error();
+    (function esperar() {
+      get({ api: 'trc_resposta', t: S.t, id: r.id }).then(function (d) {
+        if (sessaoCaiu(d)) return;
+        if (d.pronto) { if (bt) bt.disabled = false; pronto(d.resposta || {}); return; }
+        if (Date.now() - inicio > 120000) {
+          if (bt) bt.disabled = false;
+          onde.innerHTML = '<div class="vazio">A logística não respondeu (o computador que consulta o UniPlus pode estar desligado). Tente de novo em instantes.</div>';
+          return;
+        }
+        setTimeout(esperar, 2500);
+      }).catch(function () { setTimeout(esperar, 4000); });
+    })();
+  }).catch(function () { if (bt) bt.disabled = false; onde.innerHTML = '<div class="vazio">Sem internet. Tente de novo.</div>'; });
+}
+function mostrarClientes(r) {
+  var cs = r.clientes || [];
+  if (r.erro || !cs.length) { $('res').innerHTML = '<div class="vazio">' + esc(r.erro || 'Nenhum cliente com esse nome.') + '</div>'; return; }
+  S.clientes = cs;
+  $('res').innerHTML = '<div class="rot">Toque no cliente</div><div class="cartao">' + cs.map(function (c, k) {
+    return '<div class="li" onclick="escolherCliente(' + k + ')"><div class="f"><div class="t">' + esc(c.nome) + '</div><div class="d">' +
+      esc([c.doc, c.bairro, c.cidade].filter(Boolean).join(' · ') || 'cód. ' + c.cod) + '</div></div><div class="seta2">›</div></div>'; }).join('') + '</div>';
+}
+function escolherCliente(k) {
+  var c = S.clientes[k]; S.cur.busca = c.nome; salvar();
+  $('b').value = c.nome;
+  consultar('compras', 'cli:' + c.cod, $('res'), chegouCompras);
+}
+function chegouCompras(r) {
+  if (r.erro) { $('res').innerHTML = '<div class="vazio">' + esc(r.erro) + '</div>'; return; }
+  S.cur.res = r; S.cur.cliente = r.cliente; S.cur.pedido = ''; S.cur.qtd = {}; S.cur.bip = {}; salvar();
+  // buscou pelo numero do pedido e ele esta no prazo: ja abre os produtos dele
+  var dig = String(S.cur.busca || '').replace(/\D/g, ''), p = (r.pedidos || []).filter(function (x) { return x.numero === dig; })[0];
+  if (p && podePedido(p) === '') { abrirPedido(p.numero); return; }
+  telaCompras();
+}
+
+// ------------------------------------------------------------------ o que o cliente comprou
+function podePedido(p) {
+  if (p.cancelado) return 'CANCELADO';
+  if (p.encomenda) return 'ENCOMENDA (não troca)';
+  if (!p.dentro) return 'FORA DO PRAZO (' + p.dias + ' dias' + (p.entregue_em ? ' da entrega' : ' do pedido') + ')';
+  return '';
+}
+function telaCompras() {
+  S.tela = 'compras'; S.cur.etapa = 'compras'; salvar(); window.scrollTo(0, 0);
+  var r = S.cur.res, ps = r.pedidos || [], dentro = ps.filter(function (p) { return podePedido(p) === ''; });
+  var h = topo(true, 'telaBusca()') + '<div class="wrap"><div class="clic"><b>' + esc(r.cliente.nome) + '</b><br>' + esc(r.cliente.doc || 'cód. ' + r.cliente.cod) +
+    ' · ' + ps.length + ' pedido(s) nos últimos 30 dias · ' + dentro.length + ' no prazo de ' + esc(r.prazo || S.cfg.prazo) + ' dias</div>';
+  if (!ps.length) h += '<div class="vazio">Nenhuma compra nos últimos 30 dias.</div>';
+  else h += '<div class="rot">Toque no pedido</div><div class="cartao">' + ps.map(function (p) {
+    var mot = podePedido(p);
+    return '<div class="li ped' + (mot ? ' fora' : '') + '" onclick="abrirPedido(\'' + esc(p.numero) + '\')"><div class="f"><div class="t">Pedido ' + esc(p.numero) + ' · ' + br(p.valor) + '</div>' +
+      '<div class="d">' + dbr(p.data) + ' · ' + (p.entregue_em ? 'entregue ' + dbr(p.entregue_em) : 'sem entrega') + ' · ' + (p.itens || []).length + ' produto(s)' +
+      (p.vendedor ? ' · ' + esc(primeiro(p.vendedor)) : '') + '</div>' +
+      '<span class="chip ' + (mot ? 'nao' : 'ok') + '">' + (mot ? '✖ ' + esc(mot) : '✔ no prazo (' + p.dias + ' dia' + (p.dias === 1 ? '' : 's') + ')') + '</span></div><div class="seta2">›</div></div>'; }).join('') + '</div>';
+  $('app').innerHTML = h + '</div>';
+}
+function pedAtual() { var n = S.cur.pedido; return ((S.cur.res || {}).pedidos || []).filter(function (p) { return p.numero === n; })[0]; }
+function abrirPedido(n) {
+  var p = ((S.cur.res || {}).pedidos || []).filter(function (x) { return x.numero === n; })[0]; if (!p) return;
+  var mot = podePedido(p);
+  if (mot) {
+    erroSom();
+    alert('Pedido ' + n + ': ' + mot + '.\n\n' + (p.encomenda ? 'Encomenda não pode ser trocada nem devolvida.' : p.cancelado ? 'Pedido cancelado.' :
+      'O prazo de troca é de ' + p.prazo + ' dias (contados da entrega; sem entrega, da data do pedido). Fora do prazo só com autorização do Luiz.'));
+    return;
+  }
+  if (S.cur.pedido !== n) { S.cur.qtd = {}; S.cur.bip = {}; }
+  S.cur.pedido = n; salvar(); telaItens();
+}
+function livreDe(i) { return Math.max(0, Math.round((Number(i.qtd) - Number(i.ja_pedido || 0)) * 1000) / 1000); }
+function bloqDe(i) { return i.batida ? 'TINTA BATIDA (não troca)' : livreDe(i) <= 0 ? 'já foi pedido em troca' : ''; }
+function telaItens() {
+  S.tela = 'itens'; S.cur.etapa = 'itens'; salvar();
+  var p = pedAtual(); if (!p) return telaCompras();
+  var nEsc = Object.keys(S.cur.qtd).length;
+  var h = topo(true, 'telaCompras()') + '<div class="wrap"><div class="clic"><b>Pedido ' + esc(p.numero) + '</b> · ' + esc(S.cur.cliente.nome) + '<br>' +
+    dbr(p.data) + (p.entregue_em ? ' · entregue ' + dbr(p.entregue_em) : '') + ' · ✔ no prazo</div>' +
+    '<p class="sub">Toque no produto que o cliente trouxe e diga a quantidade. Bipar o código é opcional.</p><div class="cartao">';
+  (p.itens || []).forEach(function (i, k) {
+    var bl = bloqDe(i), q = S.cur.qtd[k], bp = S.cur.bip[k];
+    h += '<div class="it' + (bl ? ' bloq' : '') + (q ? ' esc' : '') + '" onclick="abrirItem(' + k + ')"><div class="nm">' + esc(i.nome || i.cod) +
+      (q ? (bp ? '<span class="tagb bip">BIPADO</span>' : '<span class="tagb nb">não bipado</span>') : '') +
+      (bl ? '<span class="tagb x">' + esc(bl) + '</span>' : '') +
+      '<div class="cd">Cód. ' + esc(i.cod) + ' · comprou ' + qtdTxt(i.qtd) + ' ' + esc(i.un) + (i.ja_pedido ? ' · já pedido ' + qtdTxt(i.ja_pedido) : '') + ' · ' + br(i.preco) + '</div></div>' +
+      '<div class="qt">' + (q ? qtdTxt(q) + ' <span class="un">' + esc(i.un) + '</span>' : '') + '</div></div>';
+  });
+  h += '</div></div><div class="barra"><div class="in"><button class="bt" ' + (nEsc ? '' : 'disabled') + ' onclick="irFinal()">' +
+    (nEsc ? 'Continuar com ' + nEsc + ' produto(s)' : 'Escolha os produtos') + '</button></div></div>';
+  $('app').innerHTML = h;
+}
+function abrirItem(k) {
+  var p = pedAtual(), i = p.itens[k], bl = bloqDe(i);
+  if (bl) { erroSom(); toast(i.nome + ': ' + bl + '.'); return; }
+  var livre = livreDe(i), atual = S.cur.qtd[k] || livre;
+  var f = document.createElement('div'); f.className = 'fundo'; f.id = 'fit';
+  f.innerHTML = '<div class="jan"><h2>' + esc(i.nome || i.cod) + '</h2><p class="sub">Comprou ' + qtdTxt(i.qtd) + ' ' + esc(i.un) +
+    (i.ja_pedido ? ' · já pedido ' + qtdTxt(i.ja_pedido) : '') + ' · pode até <b>' + qtdTxt(livre) + '</b></p>' +
+    '<div class="lbl" style="text-align:center">Quantidade que o cliente trouxe</div>' +
+    '<div class="qtd"><button id="qm">−</button><input id="qv" inputmode="decimal" value="' + qtdTxt(atual) + '"><button id="qp">+</button></div>' +
+    ((i.b || []).length ? '<button class="bt sec" id="qb">' + (S.cur.bip[k] ? '✓ Bipado — bipar de novo' : 'Bipar o código de barras (opcional)') + '</button>' :
+      '<div class="lbl" style="text-align:center">Produto sem código de barras cadastrado.</div>') +
+    '<button class="bt vd" style="margin-top:12px" id="qok">Confirmar</button>' +
+    (S.cur.qtd[k] ? '<button class="bt sec" style="margin-top:8px" id="qtira">Tirar este produto</button>' : '') +
+    '<button class="bt sec" style="margin-top:8px" id="qc">Cancelar</button></div>';
+  document.body.appendChild(f);
+  function val() { return Number(String($('qv').value).replace(',', '.')) || 0; }
+  var passo = (String(i.un).toUpperCase() === 'M' || String(i.un).toUpperCase() === 'M2' || i.qtd % 1) ? 0.5 : 1;
+  $('qm').onclick = function () { $('qv').value = qtdTxt(Math.max(0, val() - passo)); };
+  $('qp').onclick = function () { $('qv').value = qtdTxt(Math.min(livre, val() + passo)); };
+  $('qc').onclick = function () { f.remove(); };
+  if ($('qtira')) $('qtira').onclick = function () { delete S.cur.qtd[k]; delete S.cur.bip[k]; salvar(); f.remove(); telaItens(); };
+  $('qok').onclick = function () {
+    var q = val();
+    if (q <= 0) { delete S.cur.qtd[k]; delete S.cur.bip[k]; }
+    else if (q > livre + 1e-9) { erroSom(); toast('O cliente só pode trocar até ' + qtdTxt(livre) + ' ' + i.un + '.'); return; }
+    else S.cur.qtd[k] = q;
+    salvar(); f.remove(); telaItens();
+  };
+  if ($('qb')) $('qb').onclick = function () {
+    var q = val(); if (q > 0 && q <= livre + 1e-9) S.cur.qtd[k] = q;
+    salvar(); f.remove();
+    abrirBipar(i, function (lido) { S.cur.bip[k] = lido; if (!S.cur.qtd[k]) S.cur.qtd[k] = livre; salvar(); telaItens(); });
+  };
+}
+
+// ------------------------------------------------------------------ tipo, motivo e fotos
+var TIPO_NOME = { troca: 'Troca', devolucao: 'Devolução', defeito: 'Mercadoria com defeito' };
+function irFinal() { S.cur.etapa = 'final'; salvar(); telaFinal(); window.scrollTo(0, 0); }
+function telaFinal() {
+  S.tela = 'final';
+  var p = pedAtual(); if (!p) return telaCompras();
+  var c = S.cur, fotosOk = c.fotos.filter(function (x) { return x.url; }).length, enviando = c.fotos.some(function (x) { return !x.url && !x.erro; });
+  var linhas = Object.keys(c.qtd).map(function (k) { var i = p.itens[k];
+    return '<div class="l"><span>' + esc(i.nome || i.cod) + (c.bip[k] ? ' ✓' : '') + '</span><b>' + qtdTxt(c.qtd[k]) + ' ' + esc(i.un) + '</b></div>'; }).join('');
+  var h = topo(true, 'telaItens()') + '<div class="wrap"><h1>Finalizar</h1><p class="sub">' + esc(c.cliente.nome) + ' · pedido ' + esc(p.numero) + '</p>' +
+    '<div class="resumo">' + linhas + '</div>' +
+    '<div class="rot">O que é</div><div class="tipos">' +
+    [['troca', '', 'Troca', 'O cliente leva outro produto no lugar'], ['devolucao', '', 'Devolução', 'O cliente devolve e recebe o valor de volta'],
+     ['defeito', '', 'Mercadoria com defeito', 'Vai também para o Compras: trocar com o fornecedor']].map(function (t) {
+      return '<div class="tp' + (c.tipo === t[0] ? ' on' : '') + (t[0] === 'defeito' ? ' def' : '') + '" onclick="escolherTipo(\'' + t[0] + '\')"><div class="rd"></div><div><div class="tt">' + t[2] + '</div><div class="ts">' + t[3] + '</div></div></div>'; }).join('') + '</div>' +
+    '<label class="lbl">Motivo (por que está trocando / devolvendo' + (c.tipo === 'defeito' ? ' — qual é o defeito' : '') + ')</label>' +
+    '<textarea id="mt" class="campo" rows="3" oninput="S.cur.motivo=this.value;salvar();marcarBotao()">' + esc(c.motivo) + '</textarea>' +
+    '<div class="rot">Fotos do produto (no mínimo 2)</div>' +
+    '<div class="avf ' + (fotosOk >= 2 ? 'ok' : 'falta') + '">' + (fotosOk >= 2 ? '✓ ' + fotosOk + ' fotos enviadas' : 'Tire pelo menos 2 fotos' +
+      (c.tipo === 'defeito' ? ' mostrando o defeito' : ' do produto') + ' (faltam ' + (2 - fotosOk) + ')') + '</div>' +
+    '<div class="fotos">' + c.fotos.map(function (x, k) {
+      return '<div class="ft" style="background-image:url(' + (x.mini || '') + ')"><span class="st">' + (x.url ? '✓' : x.erro ? 'erro' : '…') + '</span>' +
+        '<span class="x" onclick="tirarFotoN(' + k + ')">×</span></div>'; }).join('') + '<div class="ft add" onclick="tirarFoto()">+</div></div>' +
+    (enviando ? '<div class="lbl">Enviando foto…</div>' : '') +
+    '<div class="msg" id="m"></div></div>' +
+    '<div class="barra"><div class="in"><button class="bt vd" id="bg" onclick="gravar()">Gravar</button></div></div>';
+  $('app').innerHTML = h;
+  marcarBotao();
+}
+function faltaGravar() {
+  var c = S.cur, fotosOk = c.fotos.filter(function (x) { return x.url; }).length;
+  if (!Object.keys(c.qtd).length) return 'Escolha os produtos.';
+  if (!c.tipo) return 'Escolha: troca, devolução ou defeito.';
+  if (!String(c.motivo || '').trim()) return 'Escreva o motivo.';
+  if (c.fotos.some(function (x) { return !x.url && !x.erro; })) return 'Espere as fotos terminarem de enviar.';
+  if (fotosOk < 2) return 'Tire pelo menos 2 fotos (faltam ' + (2 - fotosOk) + ').';
+  return '';
+}
+function marcarBotao() { var b = $('bg'); if (!b) return; var f = faltaGravar(); b.textContent = f ? f : 'Gravar ' + (TIPO_NOME[S.cur.tipo] || '').toLowerCase(); b.disabled = !!f; }
+function escolherTipo(t) { S.cur.tipo = t; salvar(); var y = window.scrollY; telaFinal(); window.scrollTo(0, y); }
+function tirarFotoN(k) { if (!confirm('Tirar esta foto?')) return; S.cur.fotos.splice(k, 1); salvar(); var y = window.scrollY; telaFinal(); window.scrollTo(0, y); }
+function tirarFoto() {
+  var inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment'); inp.multiple = true;
+  inp.onchange = function () { [].forEach.call(inp.files || [], function (f) { enviarFoto(f); }); };
+  inp.click();
+}
+// diminui a foto (lado maior 1600 px, jpeg) para subir rapido pelo 4G; e uma miniatura para mostrar
+function reduzirFoto(arq, lado, qual) {
+  return new Promise(function (ok, erro) {
+    var url = URL.createObjectURL(arq), im = new Image();
+    im.onload = function () {
+      var z = Math.min(1, lado / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * z); c.height = Math.round(im.height * z);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', qual));
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); erro(); };
+    im.src = url;
+  });
+}
+function enviarFoto(arq) {
+  var c = S.cur, reg = { mini: '', url: '', id: '' };
+  c.fotos.push(reg);
+  Promise.all([reduzirFoto(arq, 1600, 0.8), reduzirFoto(arq, 200, 0.6)]).then(function (r) {
+    reg.mini = r[1]; salvar(); if (S.tela === 'final') { var y = window.scrollY; telaFinal(); window.scrollTo(0, y); }
+    return post({ acao: 'trc_foto', t: S.t, cliente: c.cliente.nome, pedido: c.pedido, img: r[0].split(',')[1], n: c.fotos.indexOf(reg) + 1 });
+  }).then(function (r) {
+    if (sessaoCaiu(r)) return;
+    if (!r || !r.ok) throw new Error();
+    reg.url = r.url; reg.id = r.id; okSom();
+  }).catch(function () { reg.erro = 1; erroSom(); toast('Sem internet: a foto não foi. Tire de novo.'); var k = c.fotos.indexOf(reg); if (k >= 0) c.fotos.splice(k, 1); })
+    .then(function () { salvar(); if (S.tela === 'final') { var y = window.scrollY; telaFinal(); window.scrollTo(0, y); } });
+}
+function gravar() {
+  var f = faltaGravar(); if (f) { toast(f); return; }
+  var c = S.cur, p = pedAtual(), r = c.res;
+  var itens = Object.keys(c.qtd).map(function (k) { var i = p.itens[k];
+    return { cod: i.cod, nome: i.nome, qtd: c.qtd[k], un: i.un, comprou: i.qtd, preco: i.preco, bipado: !!c.bip[k], bipou: c.bip[k] || '' }; });
+  var resumo = itens.map(function (i) { return qtdTxt(i.qtd) + ' ' + i.un + ' ' + i.nome; }).join('; ');
+  if (!confirm('Gravar ' + TIPO_NOME[c.tipo].toLowerCase() + '?\n\n' + c.cliente.nome + ' · pedido ' + p.numero + '\n' + resumo + '\n\nMotivo: ' + c.motivo.trim())) return;
+  $('bg').disabled = true; $('bg').textContent = 'Gravando…';
+  var dados = { tipo: c.tipo, cliente: r.cliente, pedido: p.numero, pedido_data: p.data, entregue_em: p.entregue_em || '', dias: p.dias, prazo: p.prazo,
+    vendedor_pedido: p.vendedor || '', consultado_em: r.consultado_em || '', motivo: c.motivo.trim(), itens: itens,
+    fotos: c.fotos.filter(function (x) { return x.url; }).map(function (x) { return { url: x.url, id: x.id }; }), em: new Date().toISOString() };
+  post({ acao: 'trc_gravar', t: S.t, dados: dados }).then(function (res) {
+    if (sessaoCaiu(res)) return;
+    if (!res.ok) throw new Error(res.erro === 'fotos' ? 'Faltam fotos (no mínimo 2).' : 'Não gravou. Tente de novo.');
+    S.hist.unshift({ em: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString(), tipo: c.tipo, cliente: c.cliente.nome, pedido: p.numero, resumo: resumo });
+    var tipo = c.tipo; S.cur = null; salvar(); okSom();
+    $('app').innerHTML = topo(true) + '<div class="wrap"><div class="feito"><div class="ok">✓</div><h1>' + esc(TIPO_NOME[tipo]) + ' gravada</h1>' +
+      '<p class="sub">A logística já recebe. O orçamento de troca sai sozinho no UniPlus em 1 ou 2 minutos.' +
+      (tipo === 'defeito' ? '<br><br>O defeito também foi para o programa de Compras (trocar com o fornecedor).' : '') + '</p></div>' +
+      '<button class="bt" onclick="novaTroca()">Iniciar outra troca</button><button class="bt sec" style="margin-top:10px" onclick="telaInicio()">Início</button></div>';
+    window.scrollTo(0, 0);
+  }).catch(function (e) { $('bg').disabled = false; marcarBotao(); toast(e.message || 'Sem internet: não gravou. Tente de novo.'); });
+}
+
+// ------------------------------------------------------------------ bipar (opcional) - igual o app da Separacao
+var BIP = null;
+function soDig(s) { return String(s || '').replace(/\D/g, '').replace(/^0+/, ''); }
+function abrirBipar(i, aoAcertar) {
+  var f = document.createElement('div'); f.className = 'fundo'; f.id = 'fbip';
+  f.innerHTML = '<div class="jan"><h2>Bipar o produto</h2><p class="sub" style="margin-bottom:4px"><b>' + esc(i.nome) + '</b></p>' +
+    '<div style="font-size:15px;letter-spacing:1px">Código de barras: <b>' + esc((i.b || []).join(' / ')) + '</b></div>' +
+    '<div class="cam"><video id="bv" playsinline muted autoplay></video><div class="mira"></div><div class="linha"></div><div class="st" id="bst">Abrindo a câmera…</div></div>' +
+    '<div class="res" id="bres"></div>' +
+    '<label class="lbl">Ou digite o número do código de barras</label><div class="dig"><input id="bd" class="campo" inputmode="numeric" autocomplete="off" placeholder="789…"><button id="bdo">Conferir</button></div>' +
+    '<button class="bt sec" style="margin-top:14px" id="bfe">Fechar (sem bipar)</button></div>';
+  document.body.appendChild(f);
+  BIP = { item: i, ok: aoAcertar, ultimo: '', quando: 0, parar: null, fim: false };
+  $('bfe').onclick = function () { fecharBipar(); telaItens(); };
+  $('bdo').onclick = function () { conferirCodigo($('bd').value, true); };
+  $('bd').addEventListener('keydown', function (e) { if (e.key === 'Enter') conferirCodigo($('bd').value, true); });
+  abrirCamera();
+}
+function fecharBipar() {
+  if (BIP) { BIP.fim = true; try { if (BIP.parar) BIP.parar(); } catch (e) {} }
+  BIP = null; var f = $('fbip'); if (f) f.remove();
+}
+var CAM = { video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } }, audio: false };
+function msgCam(e) {
+  var n = (e && e.name) || '';
+  return n === 'NotAllowedError' ? 'Câmera bloqueada: libere a câmera para este site (ou digite o número).' :
+         n === 'NotFoundError' ? 'Não achei a câmera: digite o número.' :
+         n === 'NotReadableError' ? 'A câmera está em uso por outro app: feche e tente de novo.' :
+         'Não abriu a câmera (' + (n || (e && e.message) || 'erro') + '): digite o número.';
+}
+function focoContinuo(st) { try { st.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () {}); } catch (e) {} }
+function leitorNativoOk() {
+  if (!('BarcodeDetector' in window) || !BarcodeDetector.getSupportedFormats) return Promise.resolve(false);
+  return BarcodeDetector.getSupportedFormats().then(function (f) { return f.indexOf('ean_13') >= 0; }).catch(function () { return false; });
+}
+var ZXR = null;
+function zxLeitor() {
+  if (ZXR) return ZXR;
+  var hints = new Map(), F = ZXing.BarcodeFormat;
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.ITF]);
+  hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  ZXR = new ZXing.MultiFormatReader(); ZXR.setHints(hints);
+  return ZXR;
+}
+function lerRecorte(fonte, w, h, z, det) {
+  var cw = w / z, ch = h / z, es = Math.max(1, Math.min(3, 1600 / cw));
+  var c = lerRecorte.c || (lerRecorte.c = document.createElement('canvas'));
+  c.width = Math.round(cw * es); c.height = Math.round(ch * es);
+  var g = c.getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(fonte, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, c.width, c.height);
+  if (det) return det.detect(c).then(function (r) { return r && r.length ? r[0].rawValue : ''; }).catch(function () { return ''; });
+  try {
+    var bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)));
+    return Promise.resolve(zxLeitor().decode(bmp).getText());
+  } catch (e) { return Promise.resolve(''); }
+}
+function abrirCamera() {
+  var v = $('bv'), b = BIP;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('bst').textContent = 'Câmera não disponível: digite o número.'; return; }
+  var det = null;
+  leitorNativoOk().then(function (nativo) {
+    if (nativo) { det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'itf'] }); return; }
+    return carregarZXing().catch(function () { throw { name: 'sem internet para o leitor' }; });
+  }).then(function () {
+    if (b.fim) return;
+    return navigator.mediaDevices.getUserMedia(CAM).then(function (st) {
+      if (b.fim) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
+      v.srcObject = st; v.play(); focoContinuo(st);
+      b.parar = function () { st.getTracks().forEach(function (t) { t.stop(); }); };
+      b.zoom = 1; b.track = st.getVideoTracks()[0];
+      var cap = {}; try { cap = b.track.getCapabilities ? b.track.getCapabilities() : {}; } catch (e) {}
+      b.zoomHw = cap.zoom && cap.zoom.max > 1 ? cap.zoom : null;
+      montarControles(cap);
+      $('bst').textContent = 'Aponte para o código de barras (pequeno? use o zoom)';
+      var vez = 0;
+      (function ler() {
+        if (b.fim) return;
+        var w = v.videoWidth, h = v.videoHeight;
+        if (!w || !h) { setTimeout(ler, 200); return; }
+        var zBase = b.zoomHw ? 1 : b.zoom, z = (vez++ % 2) ? zBase * 2 : zBase;
+        lerRecorte(v, w, h, Math.min(z, 6), det).then(function (txt) { if (txt) conferirCodigo(txt, false); }).then(function () { setTimeout(ler, 120); });
+      })();
+    });
+  }).catch(function (e) { if (!b.fim) $('bst').textContent = msgCam(e); });
+}
+function montarControles(cap) {
+  var b = BIP, box = document.querySelector('#fbip .cam'); if (!box) return;
+  var d = document.createElement('div'); d.className = 'zoom';
+  d.innerHTML = [1, 2, 3, 4].map(function (z) { return '<button data-z="' + z + '"' + (z === 1 ? ' class="on"' : '') + '>' + z + 'x</button>'; }).join('') +
+    (cap.torch ? '<button data-l="1">Luz</button>' : '');
+  box.appendChild(d);
+  d.onclick = function (e) {
+    var t = e.target; if (!t.dataset) return;
+    if (t.dataset.z) {
+      b.zoom = +t.dataset.z;
+      [].forEach.call(d.querySelectorAll('[data-z]'), function (x) { x.className = x === t ? 'on' : ''; });
+      if (b.zoomHw) { b.track.applyConstraints({ advanced: [{ zoom: Math.min(b.zoomHw.max, Math.max(b.zoomHw.min || 1, b.zoom)) }] }).catch(function () {}); $('bv').style.transform = ''; }
+      else $('bv').style.transform = 'scale(' + b.zoom + ')';
+    } else if (t.dataset.l) { b.luz = !b.luz; t.className = b.luz ? 'on' : ''; b.track.applyConstraints({ advanced: [{ torch: b.luz }] }).catch(function () {}); }
+  };
+}
+function mesmoCodigo(lido, cad) {
+  var a = String(lido || '').replace(/\D/g, ''), c = String(cad || '').replace(/\D/g, '');
+  if (!a || !c) return false;
+  if (a.replace(/^0+/, '') === c.replace(/^0+/, '')) return true;
+  if (a.length === 14 && c.length === 13 && a.substr(1, 12) === c.substr(0, 12)) return true;
+  if (c.length === 14 && a.length === 13 && c.substr(1, 12) === a.substr(0, 12)) return true;
+  return false;
+}
+var ZX = null;
+function carregarZXing() {
+  if (window.ZXing) return Promise.resolve();
+  if (ZX) return ZX;
+  ZX = new Promise(function (ok, erro) {
+    var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+    s.onload = ok; s.onerror = function () { ZX = null; erro(); }; document.head.appendChild(s);
+  });
+  return ZX;
+}
+function conferirCodigo(cod, digitado) {
+  var b = BIP; if (!b) return;
+  var d = soDig(cod); if (!d) return;
+  var agora = Date.now();
+  if (!digitado && d === b.ultimo && agora - b.quando < 2500) return;
+  b.ultimo = d; b.quando = agora;
+  if ((b.item.b || []).some(function (x) { return mesmoCodigo(cod, x); })) {
+    var ok = b.ok; okSom(); fecharBipar(); toast('✓ Conferido: ' + b.item.nome); ok(d); return;
+  }
+  // de qual produto do pedido e esse codigo?
+  var de = '', p = pedAtual();
+  (p ? p.itens : []).forEach(function (i) { if (!de && (i.b || []).some(function (x) { return mesmoCodigo(cod, x); })) de = i.nome; });
+  erroSom();
+  var r = $('bres'); r.className = 'res erro';
+  r.innerHTML = '✖ CÓDIGO DIFERENTE deste produto.<br><span style="font-weight:400">Leu ' + esc(cod) + (de ? ' = ' + esc(de) : ' (não é de nenhum produto deste pedido)') + '</span>';
+  if (digitado) $('bd').select();
+}
+
+// ------------------------------------------------------------------ sons
+var AC = null;
+function somLiberar() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) {} }
+function bipe(notas) {
+  somLiberar(); if (!AC) return;
+  notas.forEach(function (n) {
+    var o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = n[0]; o.connect(g); g.connect(AC.destination);
+    g.gain.setValueAtTime(0.3, AC.currentTime + n[1]); g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + n[1] + n[2]);
+    o.start(AC.currentTime + n[1]); o.stop(AC.currentTime + n[1] + n[2] + 0.01);
+  });
+}
+function okSom() { bipe([[1200, 0, 0.12]]); try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) {} }
+function erroSom() { bipe([[220, 0, 0.25], [180, 0.3, 0.35]]); try { if (navigator.vibrate) navigator.vibrate([400, 120, 400]); } catch (e) {} }
+document.addEventListener('click', somLiberar, { once: true });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+S.t ? (S.cur && S.cur.cliente ? telaInicio() : telaInicio()) : telaEntrar();
+</script>
+</body>
+</html>
