@@ -321,8 +321,9 @@ function dataLinha(p) {
     (m[4] ? ' às <b>' + m[4] + ':' + m[5] + '</b>' : '') + '</div>';
 }
 function pagLinha(p) {
-  return dataLinha(p) + ((p.pag || p.vendedor) ? '<div class="pagl' + (liberado(p) ? '' : ' nao') + '">' + (p.pag ? '💳 ' + esc(p.pag) : '') +
-    (p.pag && p.vendedor ? ' · ' : '') + (p.vendedor ? 'Vendedor: ' + esc(primeiro(p.vendedor)) : '') + '</div>' : '');
+  // Luiz 06/12: vendedor numa linha propria, igual a do pedido e cliente (saiu da linha da forma de recebimento)
+  return (p.vendedor ? '<div class="t">Vendedor · ' + esc(primeiro(p.vendedor)) + '</div>' : '') + dataLinha(p) +
+    (p.pag ? '<div class="pagl' + (liberado(p) ? '' : ' nao') + '">💳 ' + esc(p.pag) + '</div>' : '');
 }
 function avisoNaoLib(p) {
   return liberado(p) ? '' : '<div class="naolib">⛔ NÃO LIBERADO PARA SEPARAR' + (p.motivo ? '<br><span>' + esc(p.motivo) + '</span>' : '') + '</div>';
