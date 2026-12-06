@@ -228,7 +228,7 @@ function telaInicio() {
       esc(S.cur.cliente.nome) + (S.cur.pedido ? ' · pedido ' + esc(S.cur.pedido) : '') + '</div><div class="seta">›</div></div>';
   }
   if (!soRet) h += '<div class="grande" onclick="novaTroca()"><div class="gt">Iniciar uma nova troca</div><div class="gs">Buscar o cliente e ver o que ele comprou</div><div class="seta">›</div></div>';
-  h += '<div class="grande" style="background:var(--az)" onclick="telaRetiras()"><div class="gt">Entregar uma retira</div><div class="gs">Foto do pedido separado e de quem recebe</div><div class="seta">›</div></div>';
+  h += '<div class="grande" style="background:var(--az)" onclick="telaRetiras()"><div class="gt">Entregar uma retira</div><div class="gs">Foto do pedido separado e nome de quem retirou</div><div class="seta">›</div></div>';
   var hoje = new Date().toISOString().slice(0, 10), hs = S.hist.filter(function (x) { return String(x.em || '').slice(0, 10) === hoje; });
   h += '<div class="rot">Gravadas hoje neste celular</div><div class="cartao hist">' + (hs.length ? hs.map(function (x) {
     return '<div class="li"><div class="f"><div class="t">' + esc(TIPO_NOME[x.tipo] || x.tipo) + ' · ' + esc(x.cliente) + '</div><div class="d">Pedido ' + esc(x.pedido) + ' · ' +
@@ -535,7 +535,7 @@ function abrirRetira(n) {
 }
 function telaRetira() {
   S.tela = 'retira';
-  var x = R.ped, fp = R.fotos.pedido, fs = R.fotos.pessoa;
+  var x = R.ped, fp = R.fotos.pedido;
   function bloco(tipo, titulo, lista) {
     var ok = lista.filter(function (f) { return f.url; }).length;
     return '<div class="rot">' + titulo + '</div><div class="avf ' + (ok ? 'ok' : 'falta') + '">' + (ok ? '✓ ' + ok + ' foto(s) enviada(s)' : 'Tire a foto (obrigatória)') + '</div>' +
@@ -549,19 +549,18 @@ function telaRetira() {
     (x.quando || x.obs ? '<div class="resumo">' + esc([x.quando, x.obs].filter(Boolean).join(' · ')) + '</div>' : '') +
     '<div class="cartao">' + x.itens.map(function (i) {
       return '<div class="it" style="cursor:default"><div class="nm">' + esc(i.n || i.c) + '<div class="cd">Cód. ' + esc(i.c) + '</div></div><div class="qt">' + esc(i.q) + ' <span class="un">' + esc(i.u) + '</span></div></div>'; }).join('') + '</div>' +
-    bloco('pedido', 'Foto do pedido separado', fp) + bloco('pessoa', 'Foto de quem vai receber', fs) +
-    '<label class="lbl">Nome de quem está recebendo a mercadoria</label>' +
+    bloco('pedido', 'Foto do pedido separado', fp) +
+    '<label class="lbl">Nome de quem retirou a mercadoria</label>' +
     '<input id="rn" class="campo" autocomplete="off" value="' + esc(R.nome) + '" oninput="R.nome=this.value;marcarRetira()">' +
     '<div class="msg" id="m"></div></div>' +
     '<div class="barra"><div class="in"><button class="bt vd" id="bg" onclick="gravarRetira()">Entregar</button></div></div>';
   marcarRetira();
 }
 function faltaRetira() {
-  var fp = R.fotos.pedido, fs = R.fotos.pessoa, todas = fp.concat(fs);
+  var fp = R.fotos.pedido, todas = fp;
   if (todas.some(function (f) { return !f.url; })) return 'Espere as fotos terminarem de enviar.';
   if (!fp.length) return 'Tire a foto do pedido separado.';
-  if (!fs.length) return 'Tire a foto de quem vai receber.';
-  if (String(R.nome || '').trim().length < 3) return 'Escreva o nome de quem está recebendo.';
+  if (String(R.nome || '').trim().length < 3) return 'Escreva o nome de quem retirou.';
   return '';
 }
 function marcarRetira() { var b = $('bg'); if (!b) return; var f = faltaRetira(); b.textContent = f || 'Entregar a retira'; b.disabled = !!f; }
@@ -590,10 +589,11 @@ function enviarFotoR(arq, tipo) {
 function gravarRetira() {
   var f = faltaRetira(); if (f) { toast(f); return; }
   var x = R.ped, nome = R.nome.trim();
-  if (!confirm('Entregar a retira ' + x.numero + ' (' + x.cliente + ') para ' + nome + '?')) return;
+  if (!confirm('Entregar a retira ' + x.numero + ' (' + x.cliente + ')? Quem retirou: ' + nome)) return;
   $('bg').disabled = true; $('bg').textContent = 'Gravando…';
-  var fotos = R.fotos.pedido.map(function (f) { return { url: f.url, id: f.id, o_que: 'pedido separado' }; })
-    .concat(R.fotos.pessoa.map(function (f) { return { url: f.url, id: f.id, o_que: 'quem recebeu' }; }));
+  var fotos = R.fotos.pedido.map(function (f) { return { url: f.url, id: f.id, o_que: 'pedido separado' }; });
+  // Luiz, 06/12: so a foto do pedido (sem foto de quem recebe). A nuvem pede 2 fotos: com 1 so, vai repetida.
+  if (fotos.length === 1) fotos.push({ url: fotos[0].url, id: fotos[0].id, o_que: 'pedido separado', repetida: true });
   var dados = { tipo: 'retira', pedido: x.numero, cliente: { nome: x.cliente }, recebedor: nome, fotos: fotos,
     itens: x.itens.map(function (i) { return { cod: i.c, nome: i.n, qtd: i.q, un: i.u }; }).concat(x.itens.length ? [] : [{ cod: '-', nome: '-', qtd: 0, un: '' }]),
     em: new Date().toISOString() };
@@ -604,7 +604,7 @@ function gravarRetira() {
     salvar(); okSom();
     R.lista = (R.lista || []).filter(function (y) { return y.numero !== x.numero; }); R.ped = null;
     $('app').innerHTML = topo(true) + '<div class="wrap"><div class="feito"><div class="ok">✓</div><h1>Retira entregue</h1>' +
-      '<p class="sub">Pedido ' + esc(x.numero) + ' entregue para <b>' + esc(nome) + '</b>. A Logística conclui a retira e guarda as fotos em 1 ou 2 minutos.</p></div>' +
+      '<p class="sub">Pedido ' + esc(x.numero) + ' retirado por <b>' + esc(nome) + '</b>. A Logística conclui a retira e guarda as fotos em 1 ou 2 minutos.</p></div>' +
       '<button class="bt" style="background:var(--az)" onclick="telaRetiras()">Entregar outra retira</button><button class="bt sec" style="margin-top:10px" onclick="telaInicio()">Início</button></div>';
     window.scrollTo(0, 0);
   }).catch(function (e) { $('bg').disabled = false; marcarRetira(); toast(e.message || 'Sem internet: não gravou. Tente de novo.'); });
