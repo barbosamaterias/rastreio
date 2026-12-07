@@ -223,10 +223,8 @@ function telaInicio() {
   var soRet = soRetira();
   // Luiz 07/12: "Olá, Lucas" + "Bora iniciar o dia" cinza embaixo (como era o texto antigo), com espaço antes do botão
   var h = topo(true) + '<div class="wrap"><h1>Olá, ' + esc(primeiro(S.nome).split(' ')[0]) + '</h1><p class="sub" style="margin-bottom:20px">Bora iniciar o dia</p>';
-  if (!soRet && S.cur && S.cur.cliente) {
-    h += '<div class="grande" style="background:var(--lj)" onclick="continuar()"><div class="gt">Continuar a troca</div><div class="gs">' +
-      esc(S.cur.cliente.nome) + (S.cur.pedido ? ' · pedido ' + esc(S.cur.pedido) : '') + '</div><div class="seta">›</div></div>';
-  }
+  // Luiz 07/12: sem o botao "Continuar a troca" - troca nao finalizada fica para tras
+  if (S.cur) { S.cur = null; salvar(); }
   if (!soRet) h += '<div class="grande" onclick="novaTroca()"><div class="gt">Iniciar uma nova troca ou devolução</div><div class="gs">Buscar o cliente e ver o que ele comprou</div><div class="seta">›</div></div>';
   h += '<div class="grande" style="background:var(--az)" onclick="telaRetiras()"><div class="gt">Entregar uma retira</div><div class="gs">Foto do pedido separado e nome de quem retirou</div><div class="seta">›</div></div>';
   var hoje = new Date().toISOString().slice(0, 10), hs = S.hist.filter(function (x) { return String(x.em || '').slice(0, 10) === hoje; });
