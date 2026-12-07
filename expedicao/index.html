@@ -221,8 +221,8 @@ function sair() {
 function telaInicio() {
   S.tela = 'inicio'; window.scrollTo(0, 0);
   var soRet = soRetira();
-  // Luiz 07/12: "Olá, Lucas, bora iniciar o dia" (saiu o texto de troca/devolução embaixo do nome)
-  var h = topo(true) + '<div class="wrap"><h1>Olá, ' + esc(primeiro(S.nome).split(' ')[0]) + ', bora iniciar o dia</h1>';
+  // Luiz 07/12: "Olá, Lucas" + "Bora iniciar o dia" cinza embaixo (como era o texto antigo), com espaço antes do botão
+  var h = topo(true) + '<div class="wrap"><h1>Olá, ' + esc(primeiro(S.nome).split(' ')[0]) + '</h1><p class="sub" style="margin-bottom:20px">Bora iniciar o dia</p>';
   if (!soRet && S.cur && S.cur.cliente) {
     h += '<div class="grande" style="background:var(--lj)" onclick="continuar()"><div class="gt">Continuar a troca</div><div class="gs">' +
       esc(S.cur.cliente.nome) + (S.cur.pedido ? ' · pedido ' + esc(S.cur.pedido) : '') + '</div><div class="seta">›</div></div>';
