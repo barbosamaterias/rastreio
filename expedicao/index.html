@@ -245,6 +245,7 @@ function telaInicio() {
     return '<div class="li"><div class="f"><div class="t">' + esc(TIPO_NOME[x.tipo] || x.tipo) + ' · ' + esc(x.cliente) + '</div><div class="d">Pedido ' + esc(x.pedido) + ' · ' +
       esc(x.resumo) + ' · ' + esc(String(x.em).slice(11, 16)) + '</div></div></div>'; }).join('') : '<div class="vazio">Nenhuma ainda.</div>') + '</div></div>';
   $('app').innerHTML = h;
+  setTimeout(atualizarRetiras, 300);   // 07/12: ja deixa a lista de retiras pronta enquanto ele esta no inicio
   get({ api: 'trc_config', t: S.t }).then(function (d) { if (sessaoCaiu(d)) return; if (d.ok) { var antes = soRetira(); S.cfg = d.config || S.cfg; S.todos = !!d.todos; localStorage.setItem('trc_cfg', JSON.stringify(S.cfg)); if (antes !== soRetira() && S.tela === 'inicio') telaInicio(); } }).catch(function () {});
 }
 function soRetira() { return ((S.cfg || {}).so_retira || []).indexOf(S.nome) >= 0;
@@ -516,20 +517,62 @@ function gravar() {
 // "quando ele vai entregar a retira, bater uma foto do pedido separado e de quem vai receber a mercadoria, anotar o nome
 // da pessoa para ficar registrado". Lista = "Retira disponivel" da Logistica (faturada e liberada). A Logistica conclui
 // a retira (igual o botao Concluir, com o nome de quem pegou) e guarda as fotos.
-var R = { lista: null, ped: null, fotos: { pedido: [], pessoa: [] }, nome: '' };
+// 07/12 (Luiz: "quando aperta para voltar ele consulta de novo, sendo que ja tem a base; e demora muito para carregar"):
+// a lista fica guardada no celular -> aparece NA HORA (ao voltar do pedido e ao abrir o app) e se atualiza por tras,
+// sem a tela de espera. So mostra "Consultando" na primeira vez (celular sem lista guardada).
+var R = { lista: null, ped: null, fotos: { pedido: [], pessoa: [] }, nome: '', em: 0, buscando: false };
+(function () { var g = lerJ('exp_retiras', null); if (g && g.lista && Date.now() - (g.em || 0) < 12 * 3600 * 1000) { R.lista = g.lista; R.em = g.em; } })();
+function guardarRetiras() { try { localStorage.setItem('exp_retiras', JSON.stringify({ em: R.em, lista: R.lista })); } catch (e) {} }
 function telaRetiras() {
   S.tela = 'retiras'; window.scrollTo(0, 0);
+  var busca = R.busca || '';
   $('app').innerHTML = topo(true, 'telaInicio()') + '<div class="wrap"><h1>Entregar uma retira</h1>' +
     '<p class="sub">Retiras liberadas (faturadas) na Logística. Toque no pedido do cliente.</p>' +
-    '<input id="rb" class="campo" autocomplete="off" placeholder="Procurar pelo número ou nome do cliente" oninput="filtrarRetiras()">' +
-    '<div id="res"></div></div>';
+    '<input id="rb" class="campo" autocomplete="off" placeholder="Procurar pelo número ou nome do cliente" oninput="R.busca=this.value;filtrarRetiras()" value="' + esc(busca) + '">' +
+    '<div id="rat" class="d" style="font-size:12px;color:#888;margin:2px 2px 8px"></div><div id="res"></div></div>';
+  if (R.lista) { filtrarRetiras(); atualizarRetiras(); return; }
   consultar('compras', '__retiras__', $('res'), function (r) {
     if (r.erro) { $('res').innerHTML = '<div class="vazio">' + esc(r.erro) + '</div>'; return; }
-    R.lista = r.retiras || []; filtrarRetiras();
+    R.lista = r.retiras || []; R.em = Date.now(); guardarRetiras(); filtrarRetiras(); quandoRetiras();
   });
 }
+function quandoRetiras() {
+  var e = $('rat'); if (!e || S.tela !== 'retiras') return;
+  if (R.buscando) { e.textContent = 'Atualizando a lista…'; return; }
+  var m = Math.round((Date.now() - (R.em || 0)) / 60000);
+  e.textContent = R.em ? 'Lista atualizada ' + (m < 1 ? 'agora' : 'há ' + m + ' min') : '';
+}
+// atualiza por tras (sem tela de espera); no maximo 1 vez a cada 20 s
+function atualizarRetiras() {
+  quandoRetiras();
+  if (R.buscando || Date.now() - (R.em || 0) < 20000) return;
+  R.buscando = true; quandoRetiras();
+  function fim() { R.buscando = false; quandoRetiras(); }
+  var inicio = Date.now();
+  post({ acao: 'trc_buscar', t: S.t, tipo: 'compras', busca: '__retiras__' }).then(function (r) {
+    if (sessaoCaiu(r)) return fim();
+    if (!r.ok) return fim();
+    (function esperar() {
+      get({ api: 'trc_resposta', t: S.t, id: r.id }).then(function (d) {
+        if (sessaoCaiu(d)) return fim();
+        if (d.pronto) {
+          var resp = d.resposta || {};
+          if (!resp.erro) {
+            R.lista = resp.retiras || []; R.em = Date.now(); guardarRetiras();
+            if (R.ped) { var novo = R.lista.filter(function (y) { return y.numero === R.ped.numero; })[0]; if (novo && S.tela !== 'retira') R.ped = novo; }
+            if (S.tela === 'retiras') filtrarRetiras();
+          }
+          return fim();
+        }
+        if (Date.now() - inicio > 120000) return fim();
+        setTimeout(esperar, 1200);
+      }).catch(function () { if (Date.now() - inicio > 120000) return fim(); setTimeout(esperar, 4000); });
+    })();
+  }).catch(fim);
+}
 function filtrarRetiras() {
-  if (!R.lista) return;
+  if (!R.lista || !$('rb')) return;
+  quandoRetiras();
   var b = ($('rb').value || '').trim().toUpperCase(), d = b.replace(/\D/g, '');
   var ls = R.lista.filter(function (x) { return !b || (d && x.numero.indexOf(d) >= 0) || String(x.cliente).toUpperCase().indexOf(b) >= 0; });
   $('res').innerHTML = ls.length ? '<div class="cartao">' + ls.map(function (x) {
@@ -653,7 +696,7 @@ function gravarRetira() {
     if (!res.ok) throw new Error('Não gravou. Tente de novo.');
     S.hist.unshift({ em: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString(), tipo: 'retira', cliente: x.cliente, pedido: x.numero, resumo: 'recebeu: ' + nome });
     salvar(); okSom();
-    R.lista = (R.lista || []).filter(function (y) { return y.numero !== x.numero; }); R.ped = null;
+    R.lista = (R.lista || []).filter(function (y) { return y.numero !== x.numero; }); R.ped = null; guardarRetiras();
     $('app').innerHTML = topo(true) + '<div class="wrap"><div class="feito"><div class="ok">✓</div><h1>Retira entregue</h1>' +
       '<p class="sub">Pedido ' + esc(x.numero) + ' retirado por <b>' + esc(nome) + '</b>. A Logística conclui a retira e guarda as fotos em 1 ou 2 minutos.</p></div>' +
       '<button class="bt" style="background:var(--az)" onclick="telaRetiras()">Entregar outra retira</button><button class="bt sec" style="margin-top:10px" onclick="telaInicio()">Início</button></div>';
