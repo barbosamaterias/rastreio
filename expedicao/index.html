@@ -234,8 +234,8 @@ function sair() {
 function telaInicio() {
   S.tela = 'inicio'; window.scrollTo(0, 0);
   var soRet = soRetira();
-  // Luiz 07/12: "Olá, Lucas" + "Bora iniciar o dia" cinza embaixo (como era o texto antigo), com espaço antes do botão
-  var h = topo(true) + '<div class="wrap"><h1>Olá, ' + esc(primeiro(S.nome).split(' ')[0]) + '</h1><p class="sub" style="margin-bottom:20px">Bora iniciar o dia</p>';
+  // Luiz 07/12: "Olá, Lucas" + "Bora trabalhar" cinza embaixo (era "Bora iniciar o dia"), com espaço antes do botão
+  var h = topo(true) + '<div class="wrap"><h1>Olá, ' + esc(primeiro(S.nome).split(' ')[0]) + '</h1><p class="sub" style="margin-bottom:20px">Bora trabalhar</p>';
   // Luiz 07/12: sem o botao "Continuar a troca" - troca nao finalizada fica para tras
   if (S.cur) { S.cur = null; salvar(); }
   if (!soRet) h += '<div class="grande" onclick="novaTroca()"><div class="gt">Iniciar uma nova troca ou devolução</div><div class="gs">Buscar o cliente e ver o que ele comprou</div><div class="seta">›</div></div>';
