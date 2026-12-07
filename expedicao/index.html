@@ -286,7 +286,7 @@ function consultar(tipo, busca, onde, pronto) {
           onde.innerHTML = '<div class="vazio">A logística não respondeu (o computador que consulta o UniPlus pode estar desligado). Tente de novo em instantes.</div>';
           return;
         }
-        setTimeout(esperar, 2500);
+        setTimeout(esperar, 1200);   // 07/12: olha a resposta mais vezes (o servidor responde em ~2 s)
       }).catch(function () { setTimeout(esperar, 4000); });
     })();
   }).catch(function () { if (bt) bt.disabled = false; onde.innerHTML = '<div class="vazio">Sem internet. Tente de novo.</div>'; });
