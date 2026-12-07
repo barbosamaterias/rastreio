@@ -415,8 +415,8 @@ function telaFinal() {
   var h = topo(true, 'telaItens()') + '<div class="wrap"><h1>Finalizar</h1><p class="sub">' + esc(c.cliente.nome) + ' · pedido ' + esc(p.numero) + '</p>' +
     '<div class="resumo">' + linhas + '</div>' +
     '<div class="rot">O que é</div><div class="tipos">' +
-    [['troca', '', 'Troca', 'O cliente leva outro produto no lugar'], ['devolucao', '', 'Devolução', 'O cliente devolve e recebe o valor de volta'],
-     ['defeito', '', 'Mercadoria com defeito', 'Vai também para o Compras: trocar com o fornecedor']].map(function (t) {
+    [['troca', '', 'Troca', 'O cliente leva outro produto no lugar'], ['devolucao', '', 'Devolução', 'O cliente devolve e recebe o valor de crédito'],
+     ['defeito', '', 'Mercadoria com defeito', 'Trocar com o fornecedor']].map(function (t) {
       return '<div class="tp' + (c.tipo === t[0] ? ' on' : '') + (t[0] === 'defeito' ? ' def' : '') + '" onclick="escolherTipo(\'' + t[0] + '\')"><div class="rd"></div><div><div class="tt">' + t[2] + '</div><div class="ts">' + t[3] + '</div></div></div>'; }).join('') + '</div>' +
     '<label class="lbl">Motivo (por que está trocando / devolvendo' + (c.tipo === 'defeito' ? ' — qual é o defeito' : '') + ')</label>' +
     '<textarea id="mt" class="campo" rows="3" oninput="S.cur.motivo=this.value;salvar();marcarBotao()">' + esc(c.motivo) + '</textarea>' +
