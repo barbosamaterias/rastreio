@@ -73,6 +73,13 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 .it.ok .ck { background:var(--vd); border-color:var(--vd); }
 .it.ok .ck::after { content:""; width:7px; height:12px; border:solid #fff; border-width:0 2.5px 2.5px 0; transform:rotate(45deg) translate(-1px,-1px); }
 .it.ok .nm { color:var(--vd); }
+.rcab { padding:14px; }
+.tipoexp { display:inline-block; font-size:12px; font-weight:800; letter-spacing:.6px; padding:4px 9px; border-radius:8px; background:var(--lj); color:#fff; margin-bottom:6px; }
+.rcab .rt { font-size:16px; } .rcab .rl { font-size:14px; color:#344054; margin-top:4px; }
+.rcab .rpag { font-size:14px; color:#1d4d2e; font-weight:600; margin-top:4px; }
+.rcab .rinfo { font-size:14px; background:#FFF8D6; border-radius:8px; padding:4px 8px; margin-top:6px; }
+.bconf { display:block; width:100%; margin-top:10px; padding:11px; border-radius:10px; border:2px solid var(--vd); background:#fff; color:var(--vd); font-weight:700; font-size:15px; }
+.bconf.on { background:var(--vd); color:#fff; }
 .it .bipt { display:inline-block; margin-left:6px; font-size:10px; font-weight:700; letter-spacing:.5px; padding:2px 6px; border-radius:6px; background:#EEF1F5; color:var(--cz); vertical-align:middle; }
 .it.esc { background:var(--vdc); margin:0 -10px; padding:12px 10px; border-radius:10px; border-top-color:transparent; }
 .it.esc .nm { color:var(--vd); font-weight:600; }
@@ -143,7 +150,7 @@ function topo(botoes, volta) {
 var TESTE = /[?&#]teste/.test(location.href);
 var FICT = {
   retiras: { erro: '', retiras: [
-    { numero: '508711', cliente: 'JOSE CARLOS PEREIRA', data: '2026-12-06', vendedor: 'MAICON', quando: 'vem retirar hoje a tarde', obs: 'o filho vai passar pegar', sep: 'Loja ok 16:40', itens: [{ c: '40641', q: '10', u: 'PC', n: 'JOELHO 90 ESGOTO 50 MM', b: ['7891960800018'], bip: true }, { c: '257', q: '6', u: 'M', n: 'TUBO ESGOTO PVC 50 MM' }] },
+    { numero: '508711', cliente: 'JOSE CARLOS PEREIRA', data: '2026-12-06 14:32', pag: 'Pago link Pix (conferido na Rede)', vendedor: 'MAICON', quando: 'vem retirar hoje a tarde', obs: 'o filho vai passar pegar', sep: 'Loja ok 16:40', itens: [{ c: '40641', q: '10', u: 'PC', n: 'JOELHO 90 ESGOTO 50 MM', b: ['7891960800018'], bip: true }, { c: '257', q: '6', u: 'M', n: 'TUBO ESGOTO PVC 50 MM' }] },
     { numero: '508715', cliente: 'CONSTRUTORA ALFA LTDA', data: '2026-12-06', vendedor: 'VICTOR ALVES', quando: 'amanha cedo', obs: '', sep: 'Loja falta', itens: [{ c: '1671', q: '2', u: 'GAL', n: 'CHAPIX PVA 3,600 LT' }] }] },
   clientes: [{ cod: '1201', nome: 'MARIA APARECIDA SOUZA', doc: '123.456.789-00', bairro: 'JD QUISISANA', cidade: 'POÇOS DE CALDAS' },
              { cod: '1388', nome: 'MARIA HELENA COSTA', doc: '', bairro: 'CENTRO', cidade: 'POÇOS DE CALDAS' }],
@@ -534,7 +541,7 @@ function filtrarRetiras() {
 }
 function abrirRetira(n) {
   var x = (R.lista || []).filter(function (y) { return y.numero === n; })[0]; if (!x) return;
-  if (!R.ped || R.ped.numero !== n) { R.ped = x; R.fotos = { pedido: [], pessoa: [] }; R.nome = ''; R.ok = {}; }
+  if (!R.ped || R.ped.numero !== n) { R.ped = x; R.fotos = { pedido: [], pessoa: [] }; R.nome = ''; R.ok = {}; R.conf = false; }
   telaRetira();
 }
 function telaRetira() {
@@ -548,17 +555,29 @@ function telaRetira() {
           '<span class="x" onclick="tirarFotoR(\'' + tipo + '\',' + k + ')">×</span></div>'; }).join('') +
       '<div class="ft add" onclick="fotoRetira(\'' + tipo + '\')">+</div></div>';
   }
-  $('app').innerHTML = topo(true, 'telaRetiras()') + '<div class="wrap"><div class="clic"><b>Retira ' + esc(x.numero) + '</b> · ' + esc(x.cliente) + '<br>' +
-    dbr(x.data) + (x.vendedor ? ' · ' + esc(primeiro(x.vendedor)) : '') + (x.sep ? ' · ' + esc(x.sep) : '') + '</div>' +
-    (x.quando || x.obs ? '<div class="resumo">' + esc([x.quando, x.obs].filter(Boolean).join(' · ')) + '</div>' : '') +
+  // Luiz 07/12: cartao igual ao da Separacao (pedido, vendedor, feito em, pagamento, previsao de retirada) e, no
+  // lugar de "Marcar separado", "Marcar conferido" - a expedicao so confere o que ja veio separado
+  var todos = nConfRet() >= x.itens.length, conf = !!R.conf && todos;
+  var qd = String(x.quando || '').trim(), ob = String(x.obs || '').trim();
+  if (ob && qd && ob.toUpperCase().indexOf(qd.toUpperCase()) >= 0) qd = '';
+  $('app').innerHTML = topo(true, 'telaRetiras()') + '<div class="wrap">' +
+    '<div class="cartao rcab"><span class="tipoexp">RETIRA NA EXPEDIÇÃO</span>' +
+    '<div class="rt"><b>Pedido ' + esc(x.numero) + '</b> · ' + esc(x.cliente) + '</div>' +
+    (x.vendedor ? '<div class="rl">Vendedor · ' + esc(primeiro(x.vendedor)) + '</div>' : '') +
+    '<div class="rl">' + feitoEm(x.data) + '</div>' +
+    (x.pag ? '<div class="rpag">Pagamento · ' + esc(x.pag) + '</div>' : '') +
+    (x.sep ? '<div class="rl">Separado · ' + esc(x.sep) + '</div>' : '') +
+    (qd ? '<div class="rinfo"><b>' + esc(qd) + '</b></div>' : (!ob ? '<div class="rinfo"><b>SEM PREVISÃO DE RETIRADA</b></div>' : '')) +
+    (ob ? '<div class="rinfo">' + esc(ob) + '</div>' : '') + '</div>' +
     // Luiz 07/12: conferir a retira igual a Separacao - toca em cada produto; com codigo de barras tem que BIPAR
-    '<p class="sub" style="margin:4px 2px 6px">Toque em cada produto ao entregar. <b>BIPAR</b> = ler o código de barras.</p>' +
+    '<p class="sub" style="margin:4px 2px 6px">Toque em cada produto ao conferir. <b>BIPAR</b> = ler o código de barras.</p>' +
     '<div class="lbl" style="margin:0 2px 8px">' + nConfRet() + ' de ' + x.itens.length + ' conferidos</div>' +
     '<div class="cartao">' + x.itens.map(function (i, k) {
       var ok = !!(R.ok || {})[k];
       return '<div class="it' + (ok ? ' ok' : '') + '" onclick="itemRetira(' + k + ')"><div class="ck"></div><div class="nm">' + esc(i.n || i.c) +
         (i.bip ? '<span class="bipt">' + (ok ? 'BIPADO' : 'BIPAR') + '</span>' : '') +
-        '<div class="cd">Cód. ' + esc(i.c) + '</div></div><div class="qt">' + esc(i.q) + ' <span class="un">' + esc(i.u) + '</span></div></div>'; }).join('') + '</div>' +
+        '<div class="cd">Cód. ' + esc(i.c) + '</div></div><div class="qt">' + esc(i.q) + ' <span class="un">' + esc(i.u) + '</span></div></div>'; }).join('') +
+    '<button class="bconf' + (conf ? ' on' : '') + '" onclick="marcarConferido()">' + (conf ? '✓ Pedido conferido' : 'Marcar conferido') + '</button></div>' +
     bloco('pedido', 'Foto do pedido separado', fp) +
     '<label class="lbl">Nome de quem retirou a mercadoria</label>' +
     '<input id="rn" class="campo" autocomplete="off" value="' + esc(R.nome) + '" oninput="R.nome=this.value;marcarRetira()">' +
@@ -567,10 +586,21 @@ function telaRetira() {
   marcarRetira();
 }
 function nConfRet() { return Object.keys(R.ok || {}).length; }
+function feitoEm(s) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(String(s || ''));
+  return m ? 'Feito em <b>' + m[3] + '/' + m[2] + '/' + m[1] + '</b>' + (m[4] ? ' às <b>' + m[4] + ':' + m[5] + '</b>' : '') : 'Data do pedido: —';
+}
+function marcarConferido() {
+  var y = window.scrollY;
+  if (R.conf) { R.conf = false; telaRetira(); window.scrollTo(0, y); return; }
+  var falta = R.ped.itens.length - nConfRet();
+  if (falta > 0) { erroSom(); toast('Confira todos os produtos primeiro (falta' + (falta > 1 ? 'm ' : ' ') + falta + ').'); return; }
+  R.conf = true; okSom(); telaRetira(); window.scrollTo(0, y);
+}
 function itemRetira(k) {
   var i = R.ped.itens[k]; R.ok = R.ok || {};
   var y = window.scrollY;
-  if (R.ok[k]) delete R.ok[k];
+  if (R.ok[k]) { delete R.ok[k]; R.conf = false; }
   else if (i.bip) { abrirBipar({ nome: i.n || i.c, b: i.b }, function (lido) { R.ok[k] = lido; var y2 = window.scrollY; telaRetira(); window.scrollTo(0, y2); }); return; }
   else R.ok[k] = 1;
   telaRetira(); window.scrollTo(0, y);
@@ -578,6 +608,7 @@ function itemRetira(k) {
 function faltaRetira() {
   var fp = R.fotos.pedido, todas = fp, fc = R.ped.itens.length - nConfRet();
   if (fc > 0) return 'Confira os produtos (falta' + (fc > 1 ? 'm ' : ' ') + fc + ')';
+  if (!R.conf) return 'Marque o pedido como conferido';
   if (todas.some(function (f) { return !f.url; })) return 'Espere as fotos terminarem de enviar.';
   if (!fp.length) return 'Tire a foto do pedido separado.';
   if (String(R.nome || '').trim().length < 3) return 'Escreva o nome de quem retirou.';
