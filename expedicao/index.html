@@ -153,6 +153,7 @@ var FICT = {
         { cod: '40641', nome: 'JOELHO 90 ESGOTO 50 MM FORTLEV', qtd: 5, un: 'PC', preco: 3.9, ja_pedido: 0, b: ['7898543594109'] },
         { cod: '1671', nome: 'CHAPIX PVA 3,600 LT QUARTZOLIT', qtd: 2, un: 'GAL', preco: 89.9, ja_pedido: 1, b: ['7894174213396'] },
         { cod: '9001', nome: 'BASE SUVINIL FOSCO A 3,2L', qtd: 1, un: 'GL', preco: 120, ja_pedido: 0, batida: true, b: [] },
+        { cod: '100563', nome: 'CABO FLEXIVEL LAMESA 6,00 MM BRANCO (METRO)', qtd: 15, un: 'M', preco: 6.5, ja_pedido: 0, cortado: true, b: [] },
         { cod: '257', nome: 'TUBO ESGOTO PVC 50 MM (METRO)', qtd: 6, un: 'M', preco: 12.5, ja_pedido: 0, b: [] }] },
       { numero: '507990', data: '2026-11-20', valor: 99, entregue_em: '', dias: 16, dentro: false, prazo: 7, vendedor: 'MAICON', itens: [
         { cod: '1825', nome: 'COLA PVC 175 GR COM PINCEL KRONA', qtd: 1, un: 'UN', preco: 18, ja_pedido: 0, b: ['7897801302661'] }] },
@@ -351,7 +352,7 @@ function abrirPedido(n) {
   S.cur.pedido = n; salvar(); telaItens();
 }
 function livreDe(i) { return Math.max(0, Math.round((Number(i.qtd) - Number(i.ja_pedido || 0)) * 1000) / 1000); }
-function bloqDe(i) { return i.batida ? 'TINTA BATIDA (não troca)' : livreDe(i) <= 0 ? 'já foi pedido em troca' : ''; }
+function bloqDe(i) { return i.batida ? 'TINTA BATIDA (não troca)' : i.cortado ? 'CORTADO / NO METRO (não troca)' : livreDe(i) <= 0 ? 'já foi pedido em troca' : ''; }
 function telaItens() {
   S.tela = 'itens'; S.cur.etapa = 'itens'; salvar();
   var p = pedAtual(); if (!p) return telaCompras();
