@@ -58,6 +58,8 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 .li:first-child { border-top:0; }
 .li .t { font-weight:600; font-size:16px; } .li .d { color:var(--cz); font-size:14px; margin-top:2px; }
 .li .f { flex:1; } .li .seta2 { color:var(--cz); font-size:24px; }
+.abaR { flex:1; border:0; border-radius:12px; padding:11px 6px; font-size:15px; font-weight:600; background:var(--cf); color:var(--cz); font-family:inherit; }
+.abaR.on { background:var(--vdc); color:var(--vd); } .abaR.on.pd { background:var(--vmc); color:var(--vm); }
 .chip { display:inline-block; font-size:12px; font-weight:700; padding:3px 9px; border-radius:20px; margin-top:6px; }
 .chip.ok { background:var(--vdc); color:var(--vd); } .chip.nao { background:var(--vmc); color:var(--vm); } .chip.cz { background:var(--cf); color:var(--cz); }
 .ped.fora { opacity:.6; }
@@ -151,7 +153,8 @@ var TESTE = /[?&#]teste/.test(location.href);
 var FICT = {
   retiras: { erro: '', retiras: [
     { numero: '508711', cliente: 'JOSE CARLOS PEREIRA', data: '2026-12-06 14:32', pag: 'Pago link Pix (conferido na Rede)', vendedor: 'MAICON', quando: 'vem retirar hoje a tarde', obs: 'o filho vai passar pegar', sep: 'Loja ok 16:40', itens: [{ c: '40641', q: '10', u: 'PC', n: 'JOELHO 90 ESGOTO 50 MM', b: ['7891960800018'], bip: true }, { c: '257', q: '6', u: 'M', n: 'TUBO ESGOTO PVC 50 MM' }] },
-    { numero: '508715', cliente: 'CONSTRUTORA ALFA LTDA', data: '2026-12-06', vendedor: 'VICTOR ALVES', quando: 'amanha cedo', obs: '', sep: 'Loja falta', itens: [{ c: '1671', q: '2', u: 'GAL', n: 'CHAPIX PVA 3,600 LT' }] }] },
+    { numero: '508715', cliente: 'CONSTRUTORA ALFA LTDA', data: '2026-12-06', vendedor: 'VICTOR ALVES', quando: 'amanha cedo', obs: '', sep: 'Loja falta', itens: [{ c: '1671', q: '2', u: 'GAL', n: 'CHAPIX PVA 3,600 LT' }] }],
+    pendentes: [{ numero: '508720', cliente: 'ANA LUCIA FERREIRA', data: '2026-12-07 10:45', vendedor: 'LUIS GUSTAVO', motivo: 'Aguardando pagamento Pix: o link Pix ainda não aparece pago na Rede', itens: [{ c: '4185', q: '3', u: 'UN', n: 'ESPUMA EXPANSIVA 500ML' }] }] },
   clientes: [{ cod: '1201', nome: 'MARIA APARECIDA SOUZA', doc: '123.456.789-00', bairro: 'JD QUISISANA', cidade: 'POÇOS DE CALDAS' },
              { cod: '1388', nome: 'MARIA HELENA COSTA', doc: '', bairro: 'CENTRO', cidade: 'POÇOS DE CALDAS' }],
   compras: { cliente: { cod: '1201', nome: 'MARIA APARECIDA SOUZA', doc: '123.456.789-00' }, prazo: 7, erro: '', consultado_em: '2026-12-06 10:00:00',
@@ -520,20 +523,23 @@ function gravar() {
 // 07/12 (Luiz: "quando aperta para voltar ele consulta de novo, sendo que ja tem a base; e demora muito para carregar"):
 // a lista fica guardada no celular -> aparece NA HORA (ao voltar do pedido e ao abrir o app) e se atualiza por tras,
 // sem a tela de espera. So mostra "Consultando" na primeira vez (celular sem lista guardada).
-var R = { lista: null, ped: null, fotos: { pedido: [], pessoa: [] }, nome: '', em: 0, buscando: false };
-(function () { var g = lerJ('exp_retiras', null); if (g && g.lista && Date.now() - (g.em || 0) < 12 * 3600 * 1000) { R.lista = g.lista; R.em = g.em; } })();
-function guardarRetiras() { try { localStorage.setItem('exp_retiras', JSON.stringify({ em: R.em, lista: R.lista })); } catch (e) {} }
+var R = { lista: null, pend: [], aba: 'disp', ped: null, fotos: { pedido: [], pessoa: [] }, nome: '', em: 0, buscando: false };
+(function () { var g = lerJ('exp_retiras', null); if (g && g.lista && Date.now() - (g.em || 0) < 12 * 3600 * 1000) { R.lista = g.lista; R.pend = g.pend || []; R.em = g.em; } })();
+function guardarRetiras() { try { localStorage.setItem('exp_retiras', JSON.stringify({ em: R.em, lista: R.lista, pend: R.pend })); } catch (e) {} }
 function telaRetiras() {
   S.tela = 'retiras'; window.scrollTo(0, 0);
   var busca = R.busca || '';
   $('app').innerHTML = topo(true, 'telaInicio()') + '<div class="wrap"><h1>Entregar uma retira</h1>' +
     '<p class="sub">Retiras liberadas (faturadas) na Logística. Toque no pedido do cliente.</p>' +
     '<input id="rb" class="campo" autocomplete="off" placeholder="Procurar pelo número ou nome do cliente" oninput="R.busca=this.value;filtrarRetiras()" value="' + esc(busca) + '">' +
+    // Luiz 08/12: duas abas - Disponiveis (pode entregar) e Pendentes (so ver, nao deixa entregar)
+    '<div style="display:flex;gap:8px;margin:0 0 10px"><button id="abD" class="abaR" onclick="abaRetiras(\'disp\')"></button>' +
+    '<button id="abP" class="abaR" onclick="abaRetiras(\'pend\')"></button></div>' +
     '<div id="rat" class="d" style="font-size:12px;color:#888;margin:2px 2px 8px"></div><div id="res"></div></div>';
-  if (R.lista) { filtrarRetiras(); atualizarRetiras(); return; }
+  if (R.lista) { filtrarRetiras(); R.em = Math.min(R.em || 0, Date.now() - 20001); atualizarRetiras(); return; }
   consultar('compras', '__retiras__', $('res'), function (r) {
     if (r.erro) { $('res').innerHTML = '<div class="vazio">' + esc(r.erro) + '</div>'; return; }
-    R.lista = r.retiras || []; R.em = Date.now(); guardarRetiras(); filtrarRetiras(); quandoRetiras();
+    R.lista = r.retiras || []; R.pend = r.pendentes || []; R.em = Date.now(); guardarRetiras(); filtrarRetiras(); quandoRetiras();
   });
 }
 function quandoRetiras() {
@@ -541,7 +547,15 @@ function quandoRetiras() {
   if (R.buscando) { e.textContent = 'Atualizando a lista…'; return; }
   var m = Math.round((Date.now() - (R.em || 0)) / 60000);
   e.textContent = R.em ? 'Lista atualizada ' + (m < 1 ? 'agora' : 'há ' + m + ' min') : '';
+  // Luiz 08/12: quantidade em cada aba, para conferir com a Retira disponivel / pendente do sistema
+  var nd = (R.lista || []).length, np = (R.pend || []).length, a = $('abD'), b = $('abP');
+  if (a) { a.textContent = 'Disponíveis (' + nd + ')'; a.className = 'abaR' + (R.aba !== 'pend' ? ' on' : ''); }
+  if (b) { b.textContent = 'Pendentes (' + np + ')'; b.className = 'abaR' + (R.aba === 'pend' ? ' on pd' : ''); }
 }
+function abaRetiras(a) { R.aba = a; filtrarRetiras(); }
+// Luiz 08/12: "tem que ser atualizado em tempo real" - na tela da lista atualiza sozinha a cada 25 s e ao voltar ao app
+setInterval(function () { if (S.tela === 'retiras') atualizarRetiras(); }, 25000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden && S.tela === 'retiras') atualizarRetiras(); });
 // atualiza por tras (sem tela de espera); no maximo 1 vez a cada 20 s
 function atualizarRetiras() {
   quandoRetiras();
@@ -558,7 +572,7 @@ function atualizarRetiras() {
         if (d.pronto) {
           var resp = d.resposta || {};
           if (!resp.erro) {
-            R.lista = resp.retiras || []; R.em = Date.now(); guardarRetiras();
+            R.lista = resp.retiras || []; R.pend = resp.pendentes || []; R.em = Date.now(); guardarRetiras();
             if (R.ped) { var novo = R.lista.filter(function (y) { return y.numero === R.ped.numero; })[0]; if (novo && S.tela !== 'retira') R.ped = novo; }
             if (S.tela === 'retiras') filtrarRetiras();
           }
@@ -574,6 +588,15 @@ function filtrarRetiras() {
   if (!R.lista || !$('rb')) return;
   quandoRetiras();
   var b = ($('rb').value || '').trim().toUpperCase(), d = b.replace(/\D/g, '');
+  if (R.aba === 'pend') {
+    var lp = (R.pend || []).filter(function (x) { return !b || (d && x.numero.indexOf(d) >= 0) || String(x.cliente).toUpperCase().indexOf(b) >= 0; });
+    $('res').innerHTML = lp.length ? '<div class="cartao">' + lp.map(function (x) {
+      return '<div class="li" onclick="telaPendente(\'' + esc(x.numero) + '\')"><div class="f"><div class="t">' + esc(x.numero) + ' · ' + esc(x.cliente) + '</div>' +
+        '<div class="d">' + dbr(x.data) + (x.vendedor ? ' · ' + esc(primeiro(x.vendedor)) : '') + ' · ' + x.itens.length + ' produto(s)</div>' +
+        '<span class="chip nao">' + esc(x.motivo) + '</span></div><div class="seta2">›</div></div>'; }).join('') + '</div>' :
+      '<div class="vazio">' + ((R.pend || []).length ? 'Nenhuma retira com essa busca.' : 'Nenhuma retira pendente agora.') + '</div>';
+    return;
+  }
   var ls = R.lista.filter(function (x) { return !b || (d && x.numero.indexOf(d) >= 0) || String(x.cliente).toUpperCase().indexOf(b) >= 0; });
   $('res').innerHTML = ls.length ? '<div class="cartao">' + ls.map(function (x) {
     return '<div class="li" onclick="abrirRetira(\'' + esc(x.numero) + '\')"><div class="f"><div class="t">' + esc(x.numero) + ' · ' + esc(x.cliente) + '</div>' +
@@ -581,6 +604,21 @@ function filtrarRetiras() {
       (x.quando ? '<br>' + esc(x.quando) : '') + '</div>' + (x.sep ? '<span class="chip ' + (/falta/i.test(x.sep) ? 'nao' : 'ok') + '">' + esc(x.sep) + '</span>' : '') +
       '</div><div class="seta2">›</div></div>'; }).join('') + '</div>' :
     '<div class="vazio">' + (R.lista.length ? 'Nenhuma retira com essa busca.' : 'Nenhuma retira disponível agora.') + '</div>';
+}
+// Luiz 08/12: retira pendente - so ver (o que tem e por que ainda nao pode entregar)
+function telaPendente(n) {
+  var x = (R.pend || []).filter(function (y) { return y.numero === n; })[0]; if (!x) return;
+  S.tela = 'pendente'; window.scrollTo(0, 0);
+  $('app').innerHTML = topo(true, 'telaRetiras()') + '<div class="wrap">' +
+    '<div class="cartao rcab"><span class="tipoexp">RETIRA PENDENTE</span>' +
+    '<div class="rt"><b>Pedido ' + esc(x.numero) + '</b> · ' + esc(x.cliente) + '</div>' +
+    (x.vendedor ? '<div class="rl">Vendedor · ' + esc(primeiro(x.vendedor)) + '</div>' : '') +
+    '<div class="rl">' + feitoEm(x.data) + '</div>' +
+    '<div class="rinfo" style="background:var(--vmc);color:var(--vm)"><b>Ainda não pode entregar:</b> ' + esc(x.motivo) + '</div></div>' +
+    '<div class="cartao">' + x.itens.map(function (i) {
+      return '<div class="it" style="cursor:default"><div class="nm">' + esc(i.n || i.c) + '<div class="cd">Cód. ' + esc(i.c) + '</div></div>' +
+        '<div class="qt">' + esc(i.q) + ' <span class="un">' + esc(i.u) + '</span></div></div>'; }).join('') + '</div>' +
+    '<p class="sub" style="text-align:center">Quando a Logística resolver, o pedido passa para Disponíveis.</p></div>';
 }
 function abrirRetira(n) {
   var x = (R.lista || []).filter(function (y) { return y.numero === n; })[0]; if (!x) return;
