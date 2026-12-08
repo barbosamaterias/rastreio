@@ -554,12 +554,12 @@ function quandoRetiras() {
 }
 function abaRetiras(a) { R.aba = a; filtrarRetiras(); }
 // Luiz 08/12: "tem que ser atualizado em tempo real" - na tela da lista atualiza sozinha a cada 25 s e ao voltar ao app
-setInterval(function () { if (S.tela === 'retiras') atualizarRetiras(); }, 25000);
+setInterval(function () { if (S.tela === 'retiras') atualizarRetiras(); }, 12000);
 document.addEventListener('visibilitychange', function () { if (!document.hidden && S.tela === 'retiras') atualizarRetiras(); });
-// atualiza por tras (sem tela de espera); no maximo 1 vez a cada 20 s
+// atualiza por tras (sem tela de espera); no maximo 1 vez a cada 10 s (08/12)
 function atualizarRetiras() {
   quandoRetiras();
-  if (R.buscando || Date.now() - (R.em || 0) < 20000) return;
+  if (R.buscando || Date.now() - (R.em || 0) < 10000) return;
   R.buscando = true; quandoRetiras();
   function fim() { R.buscando = false; quandoRetiras(); }
   var inicio = Date.now();
