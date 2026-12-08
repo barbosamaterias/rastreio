@@ -243,15 +243,85 @@ function telaInicio() {
   if (S.cur) { S.cur = null; salvar(); }
   if (!soRet) h += '<div class="grande" onclick="novaTroca()"><div class="gt">Iniciar uma nova troca ou devolução</div><div class="gs">Buscar o cliente e ver o que ele comprou</div><div class="seta">›</div></div>';
   h += '<div class="grande" style="background:var(--az)" onclick="telaRetiras()"><div class="gt">Entregar uma retira</div><div class="gs">Foto do pedido assinado e nome de quem recebeu</div><div class="seta">›</div></div>';
+  // Luiz 08/12: troca/devolucao feita sem o nº do documento do contas a pagar (credito do cliente no UniPlus)
+  if (!soRet) h += '<div id="semdoc">' + htmlSemDoc() + '</div>';
   var hoje = new Date().toISOString().slice(0, 10), hs = S.hist.filter(function (x) { return String(x.em || '').slice(0, 10) === hoje; });
   h += '<div class="rot">Gravadas hoje neste celular</div><div class="cartao hist">' + (hs.length ? hs.map(function (x) {
     return '<div class="li"><div class="f"><div class="t">' + esc(TIPO_NOME[x.tipo] || x.tipo) + ' · ' + esc(x.cliente) + '</div><div class="d">Pedido ' + esc(x.pedido) + ' · ' +
       esc(x.resumo) + ' · ' + esc(String(x.em).slice(11, 16)) + '</div></div></div>'; }).join('') : '<div class="vazio">Nenhuma ainda.</div>') + '</div></div>';
   $('app').innerHTML = h;
   setTimeout(atualizarRetiras, 300);   // 07/12: ja deixa a lista de retiras pronta enquanto ele esta no inicio
+  if (!soRet) setTimeout(atualizarSemDoc, 600);
   get({ api: 'trc_config', t: S.t }).then(function (d) { if (sessaoCaiu(d)) return; if (d.ok) { var antes = soRetira(); S.cfg = d.config || S.cfg; S.todos = !!d.todos; localStorage.setItem('trc_cfg', JSON.stringify(S.cfg)); if (antes !== soRetira() && S.tela === 'inicio') telaInicio(); } }).catch(function () {});
 }
 function soRetira() { return ((S.cfg || {}).so_retira || []).indexOf(S.nome) >= 0;
+}
+
+// ------------------------------------------------------------------ Nº DO DOCUMENTO DO CONTAS A PAGAR (Luiz, 08/12/2026)
+// Troca/devolucao feita gera credito para o cliente no UniPlus (contas a pagar): o numero do documento e obrigatorio.
+// Vai pela mesma fila das buscas (a Logistica responde): '__semdoc__' = lista; '__doc__|id|numero' grava;
+// '__semcred__|id' = troca que nao gerou credito (so produto por produto; devolucao nao pode).
+var D = { lista: null, em: 0, buscando: false };
+(function () { var g = lerJ('exp_semdoc', null); if (g && g.lista && Date.now() - (g.em || 0) < 6 * 3600 * 1000) { D.lista = g.lista; D.em = g.em; } })();
+function pedirLogistica(busca, pronto, falhou) {
+  var inicio = Date.now();
+  post({ acao: 'trc_buscar', t: S.t, tipo: 'compras', busca: busca }).then(function (r) {
+    if (sessaoCaiu(r)) return;
+    if (!r.ok) throw new Error();
+    (function esperar() {
+      get({ api: 'trc_resposta', t: S.t, id: r.id }).then(function (d) {
+        if (sessaoCaiu(d)) return;
+        if (d.pronto) return pronto(d.resposta || {});
+        if (Date.now() - inicio > 120000) return falhou && falhou('A logística não respondeu. Tente de novo em instantes.');
+        setTimeout(esperar, 1200);
+      }).catch(function () { if (Date.now() - inicio > 120000) return falhou && falhou('Sem internet.'); setTimeout(esperar, 4000); });
+    })();
+  }).catch(function () { falhou && falhou('Sem internet. Tente de novo.'); });
+}
+function htmlSemDoc() {
+  var ls = D.lista || [];
+  if (!ls.length) return '';
+  return '<div class="rot" style="color:var(--vm)">Falta o nº do documento (' + ls.length + ')</div><div class="cartao">' + ls.map(function (x, k) {
+    return '<div class="li" onclick="abrirDoc(' + k + ')"><div class="f"><div class="t">' + esc(TIPO_NOME[x.devolucao ? 'devolucao' : 'troca']) + ' · ' + esc(x.cliente) + '</div>' +
+      '<div class="d">Pedido ' + esc(x.numero) + (x.orcamento ? ' · orçamento ' + esc(x.orcamento) : '') + ' · ' + dbr(x.em) + '</div>' +
+      '<span class="chip nao">Colocar o nº do documento do contas a pagar</span></div><div class="seta2">›</div></div>'; }).join('') + '</div>';
+}
+function mostrarSemDoc() { var e = $('semdoc'); if (e && S.tela === 'inicio') e.innerHTML = htmlSemDoc(); }
+function guardarSemDoc(r) { D.lista = r.trocas || []; D.em = Date.now(); try { localStorage.setItem('exp_semdoc', JSON.stringify({ em: D.em, lista: D.lista })); } catch (e) {} }
+function atualizarSemDoc() {
+  if (D.buscando || Date.now() - (D.em || 0) < 15000) return;
+  D.buscando = true;
+  pedirLogistica('__semdoc__', function (r) { D.buscando = false; if (!r.erro) { guardarSemDoc(r); mostrarSemDoc(); } }, function () { D.buscando = false; });
+}
+function abrirDoc(k) {
+  var x = (D.lista || [])[k]; if (!x) return;
+  var f = document.createElement('div'); f.className = 'fundo'; f.id = 'fdoc';
+  f.innerHTML = '<div class="jan"><h2>' + esc(TIPO_NOME[x.devolucao ? 'devolucao' : 'troca']) + ' · ' + esc(x.cliente) + '</h2>' +
+    '<p class="sub">Pedido ' + esc(x.numero) + (x.orcamento ? ' · orçamento ' + esc(x.orcamento) : '') + (x.motivo ? '<br>' + esc(x.motivo) : '') + '</p>' +
+    '<div class="lbl">Nº do documento do CONTAS A PAGAR (crédito do cliente no UniPlus)</div>' +
+    '<input id="dn" class="campo" inputmode="numeric" autocomplete="off">' +
+    '<button class="bt vd" id="dok">Gravar o documento</button>' +
+    (x.devolucao ? '' : '<button class="bt sec" style="margin-top:8px" id="dsem">Não gerou crédito (trocou um produto por outro)</button>') +
+    '<button class="bt sec" style="margin-top:8px" id="dc">Cancelar</button><div class="msg" id="dm"></div></div>';
+  document.body.appendChild(f);
+  setTimeout(function () { try { $('dn').focus(); } catch (e) {} }, 200);
+  $('dc').onclick = function () { f.remove(); };
+  function mandar(busca, txt) {
+    $('dok').disabled = true; $('dm').textContent = 'Gravando…';
+    pedirLogistica(busca, function (r) {
+      if (r.erro) { $('dok').disabled = false; $('dm').textContent = r.erro; erroSom(); return; }
+      guardarSemDoc(r); okSom(); f.remove(); toast(txt); mostrarSemDoc();
+    }, function (m) { $('dok').disabled = false; $('dm').textContent = m; erroSom(); });
+  }
+  $('dok').onclick = function () {
+    var d = String($('dn').value || '').replace(/[|]/g, ' ').trim();
+    if (!d) { erroSom(); $('dm').textContent = 'Coloque o número do documento (é obrigatório).'; return; }
+    mandar('__doc__|' + x.id + '|' + d.slice(0, 30), 'Documento ' + d + ' gravado.');
+  };
+  if ($('dsem')) $('dsem').onclick = function () {
+    if (!confirm('Esta troca não gerou crédito para o cliente?')) return;
+    mandar('__semcred__|' + x.id, 'Gravado: sem crédito.');
+  };
 }
 function novaTroca() {
   if (S.cur && S.cur.cliente && !confirm('Começar outra? A troca que estava em andamento será descartada.')) return;
@@ -510,6 +580,7 @@ function gravar() {
     var tipo = c.tipo; S.cur = null; salvar(); okSom();
     $('app').innerHTML = topo(true) + '<div class="wrap"><div class="feito"><div class="ok">✓</div><h1>' + esc(TIPO_NOME[tipo]) + ' gravada</h1>' +
       '<p class="sub">A logística já recebe. O orçamento de troca sai sozinho no UniPlus em 1 ou 2 minutos.' +
+      (tipo !== 'defeito' ? '<br><br>Depois de gerar o crédito do cliente no UniPlus, coloque o <b>nº do documento do contas a pagar</b> no início do app (Falta o nº do documento).' : '') +
       (tipo === 'defeito' ? '<br><br>O defeito também foi para o programa de Compras (trocar com o fornecedor).' : '') + '</p></div>' +
       '<button class="bt" onclick="novaTroca()">Iniciar outra troca</button><button class="bt sec" style="margin-top:10px" onclick="telaInicio()">Início</button></div>';
     window.scrollTo(0, 0);
