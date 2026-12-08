@@ -232,7 +232,7 @@ function atualizar(mostrar) {
       var so = [d.local];
       d.locais = so;
       d.pedidos = d.pedidos.filter(function (p) {
-        return chaveOutro(p, so) || (p.itens || []).some(function (i) { return so.indexOf(i.local) >= 0 && (p.separados || []).indexOf(i.local) < 0; });
+        return chaveOutro(p, so) || (p.itens || []).some(function (i) { return so.indexOf(i.local) >= 0 && !i.fora && (p.separados || []).indexOf(i.local) < 0; });
       });
     }
     // Luiz, 03/12: pedido aberto aparece para TODOS do local; a pessoa escolhida em "Mandar para o app" so decide
@@ -265,7 +265,7 @@ function paraDe(p, k) { return normNome(((p.rom || {})[k] || {}).para); }
 function chaveOutro(p, locais) {
   var eu = normNome(S.nome), m = p.mandado || {};
   var ks = Object.keys(m).filter(function (k) { return k !== 'Todos' && locais.indexOf(k) < 0 && paraDe(p, k) && paraDe(p, k) === eu &&
-    (p.itens || []).some(function (i) { return i.local === k && (p.separados || []).indexOf(i.local) < 0; }); });
+    (p.itens || []).some(function (i) { return i.local === k && !i.fora && (p.separados || []).indexOf(i.local) < 0; }); });
   return ks.length ? ks[0] : '';
 }
 function chaveMand(p, locais) {
@@ -299,7 +299,7 @@ function quando(id) {   // '2026-12-03 17:40:12' -> '03/12 às 17:40'
   var m = /(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/.exec(String(id || ''));
   return m ? m[3] + '/' + m[2] + ' às ' + m[4] + ':' + m[5] : String(id || '');
 }
-function meusItens(p) { var l = locDe(p); return (p.itens || []).filter(function (i) { return l.indexOf(i.local) >= 0; }); }
+function meusItens(p) { var l = locDe(p); return (p.itens || []).filter(function (i) { return l.indexOf(i.local) >= 0 && !i.fora; }); }
 function ordenar(peds, d) {
   var ordem = { URGENTE: 0, NORMAL: 1, AGENDADO: 2 };
   // urgente sempre em cima; depois o que a logistica mandou; depois normal / agendado
@@ -480,12 +480,13 @@ function telaManifesto() {
     var meus = locDe(p);
     var its = '';
     (p.itens || []).forEach(function (i, k) {
-      var seu = meus.indexOf(i.local) >= 0, key = p.numero + '|' + k, ok = !!S.ok[key];
+      var seu = meus.indexOf(i.local) >= 0 && !i.fora, key = p.numero + '|' + k, ok = !!S.ok[key];
       if (seu) { tot++; if (ok) okT++; }
       its += '<div class="it' + (seu ? '' : ' fora') + (ok && seu ? ' ok' : '') + '"' + (seu ? ' onclick="item(\'' + key + '\')"' : '') + '>' +
         '<div class="nm">' + esc(i.n) + (seu && i.bip ? '<span class="bip">' + (ok ? 'BIPADO' : 'BIPAR') + '</span>' : '') +
         (seu && i.b && i.b.length ? '<div class="bc">▮▯▮ ' + esc(i.b[0]) + '</div>' : '') +
-        '<div class="cd">Cód. ' + esc(i.c) + (seu ? '' : ' · ' + esc(i.local === 'Material bruto' ? 'não separa' : i.local)) + '</div></div>' +
+        '<div class="cd">Cód. ' + esc(i.c) + (seu ? '' : ' · ' + esc(i.fora || (i.local === 'Material bruto' ? 'não separa' : i.local))) +
+        (i.f && !i.fora ? ' · <b style="color:#C0392B">' + esc(i.f) + '</b>' : '') + '</div></div>' +
         '<div class="qt">' + esc(i.q) + ' <span class="un">' + esc(i.u) + '</span></div>' + (seu ? '<div class="q2"></div>' : '<div style="width:30px"></div>') + '</div>';
     });
     var feito = !!S.feito[p.numero], nf = S.fotos[p.numero] || 0, pf = pedeFoto(p);
@@ -524,7 +525,7 @@ function conferirPedido(key) {
   // todos os itens seus do pedido conferidos -> marca o pedido como separado
   var n = key.split('|')[0], p = S.dados.pedidos.filter(function (x) { return String(x.numero) === n; })[0];
   if (p) {
-    var ml = locDe(p), todos = (p.itens || []).every(function (i, k) { return ml.indexOf(i.local) < 0 || S.ok[n + '|' + k]; });
+    var ml = locDe(p), todos = (p.itens || []).every(function (i, k) { return ml.indexOf(i.local) < 0 || i.fora || S.ok[n + '|' + k]; });
     if (todos) S.feito[n] = 1; else delete S.feito[n];
   }
   salvar(); var y = window.scrollY; telaManifesto(); window.scrollTo(0, y);
@@ -744,7 +745,7 @@ function relatorio(ns) {
     var p = S.dados.pedidos.filter(function (x) { return String(x.numero) === String(n); })[0]; if (!p) return;
     var r = { ok: [], bip: [], falta: [] };
     (p.itens || []).forEach(function (i, k) {
-      if (locDe(p).indexOf(i.local) < 0) return;
+      if (locDe(p).indexOf(i.local) < 0 || i.fora) return;
       if (S.ok[n + '|' + k]) { r.ok.push(i.c); if (i.bip) r.bip.push(i.c); } else r.falta.push(i.c);
     });
     rel.peds[n] = r;
