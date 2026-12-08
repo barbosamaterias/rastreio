@@ -256,7 +256,7 @@ function atualizar(mostrar) {
       var y = window.scrollY; telaManifesto(); window.scrollTo(0, y);
       if (liberou.length) { tocar(); toast('Pedido ' + liberou.join(', ') + ' LIBERADO para separar'); }
     }
-    if (!S.timer) S.timer = setInterval(function () { atualizar(false); }, 60000);
+    if (!S.timer) S.timer = setInterval(function () { atualizar(false); }, 20000);
   }).catch(function () { if (mostrar) toast('Sem internet. Tente de novo.'); });
 }
 function normNome(s) { return String(s || '').toUpperCase().replace(/\s+/g, ' ').trim(); }
