@@ -28,6 +28,9 @@ button { font:inherit; border:0; cursor:pointer; }
 .topo .app { font-size:18px; letter-spacing:4px; font-weight:800; }
 .topo .sair, .topo .rec { position:absolute; top:calc(12px + env(safe-area-inset-top)); background:rgba(255,255,255,.16); color:#fff; border-radius:20px; padding:6px 12px; font-size:13px; }
 .topo .sair { right:12px; } .topo .rec { left:12px; }
+.topo .sino { position:absolute; top:calc(12px + env(safe-area-inset-top)); right:78px; background:rgba(255,255,255,.16); color:#fff; border-radius:20px; padding:5px 10px; display:flex; align-items:center; gap:5px; font-size:13px; font-weight:800; }
+.topo .sino svg { width:17px; height:17px; }
+.topo .sino.tem { background:#fff; color:var(--vm); }
 .wrap { padding:18px 18px 0; max-width:640px; margin:0 auto; }
 h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 .sub { color:var(--cz); font-size:15px; margin:0 0 14px; }
@@ -144,8 +147,44 @@ function dbr(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); retu
 function primeiro(n) { return String(n || '').toLowerCase().split(' ').map(function (p) { return p.charAt(0).toUpperCase() + p.slice(1); }).join(' '); }
 function topo(botoes, volta) {
   return '<div class="topo">' + (volta ? '<button class="rec" onclick="' + volta + '">‹ Voltar</button>' : '') +
-    (botoes ? '<button class="sair" onclick="sair()">Sair</button>' : '') +
+    (botoes ? '<button class="sair" onclick="sair()">Sair</button>' + htmlSino() : '') +
     '<img src="' + LOGO + '" alt="Comercial Barbosa"><div class="app">EXPEDIÇÃO</div></div>';
+}
+// ------------------------------------------------------------------ SININHO (Luiz, 08/12/2026)
+// Retira NAO paga que o cliente nao veio buscar em 2 dias: nao faturada = excluida no UniPlus pela Logistica;
+// faturada = a Julia desfatura e cancela. Os avisos vem junto com a lista de retiras; o Visto fica neste celular.
+function avisosNovos() {
+  var vistos = lerJ('exp_avisos_vistos', []);
+  return (R.avisos || []).filter(function (a) { return vistos.indexOf(a.id) < 0; });
+}
+function htmlSino() {
+  var n = avisosNovos().length;
+  return '<button id="sino" class="sino' + (n ? ' tem' : '') + '" onclick="abrirSino()" aria-label="Avisos">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 003.4 0"/></svg>' +
+    (n ? n : '') + '</button>';
+}
+function mostrarSino() { var e = $('sino'); if (e) e.outerHTML = htmlSino(); }
+function vistoAviso(ids) {
+  var v = lerJ('exp_avisos_vistos', []);
+  ids.forEach(function (i) { if (v.indexOf(i) < 0) v.push(i); });
+  try { localStorage.setItem('exp_avisos_vistos', JSON.stringify(v.slice(-300))); } catch (e) {}
+  mostrarSino(); var f = $('fsino'); if (f) { f.remove(); if (avisosNovos().length) abrirSino(); }
+}
+function abrirSino() {
+  var ls = avisosNovos(), f = document.createElement('div'); f.className = 'fundo'; f.id = 'fsino';
+  f.onclick = function (e) { if (e.target === f) f.remove(); };
+  f.innerHTML = '<div class="jan"><h2>Avisos</h2><p class="sub">Retira não paga em que o cliente não veio buscar em 2 dias.</p>' +
+    (ls.length ? '<div class="cartao">' + ls.map(function (a) {
+      var exc = a.tipo === 'retira_excluida';
+      return '<div class="li" style="cursor:default"><div class="f"><div class="t">Pedido ' + esc(a.numero) + ' · ' + esc(a.cliente) + '</div>' +
+        '<div class="d">' + dbr(a.em) + ' ' + esc(String(a.em || '').slice(11, 16)) + '</div>' +
+        '<span class="chip ' + (exc ? 'cz' : 'nao') + '">' + (exc ? 'Pedido excluído: o cliente não veio retirar' : 'Retira vencida: o cliente não veio e não pagou') + '</span>' +
+        '<div class="d" style="margin-top:6px">' + esc(a.texto) + '</div></div>' +
+        '<button class="bt sec" style="width:auto;padding:8px 14px;margin:0 0 0 8px" onclick="vistoAviso([\'' + esc(a.id) + '\'])">Visto</button></div>'; }).join('') + '</div>' +
+      '<button class="bt" style="margin-top:12px" onclick="vistoAviso(avisosNovos().map(function(a){return a.id;}))">Visto em todos</button>' :
+      '<div class="vazio">Nenhum aviso novo.</div>') +
+    '<button class="bt sec" style="margin-top:8px" onclick="$(\'fsino\').remove()">Fechar</button></div>';
+  document.body.appendChild(f);
 }
 
 // ?teste no endereco = dados de teste, nada vai para a nuvem
@@ -154,7 +193,9 @@ var FICT = {
   retiras: { erro: '', retiras: [
     { numero: '508711', cliente: 'JOSE CARLOS PEREIRA', data: '2026-12-06 14:32', pag: 'Pago link Pix (conferido na Rede)', vendedor: 'MAICON', quando: 'vem retirar hoje a tarde', obs: 'o filho vai passar pegar', sep: 'Loja ok 16:40', itens: [{ c: '40641', q: '10', u: 'PC', n: 'JOELHO 90 ESGOTO 50 MM', b: ['7891960800018'], bip: true }, { c: '257', q: '6', u: 'M', n: 'TUBO ESGOTO PVC 50 MM' }] },
     { numero: '508715', cliente: 'CONSTRUTORA ALFA LTDA', data: '2026-12-06', vendedor: 'VICTOR ALVES', quando: 'amanha cedo', obs: '', sep: 'Loja falta', itens: [{ c: '1671', q: '2', u: 'GAL', n: 'CHAPIX PVA 3,600 LT' }] }],
-    pendentes: [{ numero: '508720', cliente: 'ANA LUCIA FERREIRA', data: '2026-12-07 10:45', vendedor: 'LUIS GUSTAVO', motivo: 'Aguardando pagamento Pix: o link Pix ainda não aparece pago na Rede', itens: [{ c: '4185', q: '3', u: 'UN', n: 'ESPUMA EXPANSIVA 500ML' }] }] },
+    pendentes: [{ numero: '508720', cliente: 'ANA LUCIA FERREIRA', data: '2026-12-07 10:45', vendedor: 'LUIS GUSTAVO', motivo: 'Aguardando pagamento Pix: o link Pix ainda não aparece pago na Rede', vencida: 'excluir', itens: [{ c: '4185', q: '3', u: 'UN', n: 'ESPUMA EXPANSIVA 500ML' }] }],
+    avisos: [{ id: '508720|vencida|2026-12-09', numero: '508720', cliente: 'ANA LUCIA FERREIRA', em: '2026-12-10 08:00:00', tipo: 'retira_vencida', texto: 'Retira vencida: o cliente não veio retirar e não pagou. Pedido NÃO faturado: vai ser excluído no UniPlus.' },
+             { id: '508600|excluida', numero: '508600', cliente: 'PEDRO HENRIQUE', em: '2026-12-09 17:10:00', tipo: 'retira_excluida', texto: 'Pedido EXCLUÍDO no UniPlus: o cliente não veio retirar e não pagou em 2 dias. A mercadoria voltou para o estoque.' }] },
   clientes: [{ cod: '1201', nome: 'MARIA APARECIDA SOUZA', doc: '123.456.789-00', bairro: 'JD QUISISANA', cidade: 'POÇOS DE CALDAS' },
              { cod: '1388', nome: 'MARIA HELENA COSTA', doc: '', bairro: 'CENTRO', cidade: 'POÇOS DE CALDAS' }],
   compras: { cliente: { cod: '1201', nome: 'MARIA APARECIDA SOUZA', doc: '123.456.789-00' }, prazo: 7, erro: '', consultado_em: '2026-12-06 10:00:00',
@@ -596,8 +637,8 @@ function gravar() {
 // a lista fica guardada no celular -> aparece NA HORA (ao voltar do pedido e ao abrir o app) e se atualiza por tras,
 // sem a tela de espera. So mostra "Consultando" na primeira vez (celular sem lista guardada).
 var R = { lista: null, pend: [], aba: 'disp', ped: null, fotos: { pedido: [], pessoa: [] }, nome: '', em: 0, buscando: false };
-(function () { var g = lerJ('exp_retiras', null); if (g && g.lista && Date.now() - (g.em || 0) < 12 * 3600 * 1000) { R.lista = g.lista; R.pend = g.pend || []; R.em = g.em; } })();
-function guardarRetiras() { try { localStorage.setItem('exp_retiras', JSON.stringify({ em: R.em, lista: R.lista, pend: R.pend })); } catch (e) {} }
+(function () { var g = lerJ('exp_retiras', null); if (g && g.lista && Date.now() - (g.em || 0) < 12 * 3600 * 1000) { R.lista = g.lista; R.pend = g.pend || []; R.avisos = g.avisos || []; R.em = g.em; } })();
+function guardarRetiras() { try { localStorage.setItem('exp_retiras', JSON.stringify({ em: R.em, lista: R.lista, pend: R.pend, avisos: R.avisos || [] })); } catch (e) {} }
 function telaRetiras() {
   S.tela = 'retiras'; window.scrollTo(0, 0);
   var busca = R.busca || '';
@@ -611,7 +652,7 @@ function telaRetiras() {
   if (R.lista) { filtrarRetiras(); R.em = Math.min(R.em || 0, Date.now() - 20001); atualizarRetiras(); return; }
   consultar('compras', '__retiras__', $('res'), function (r) {
     if (r.erro) { $('res').innerHTML = '<div class="vazio">' + esc(r.erro) + '</div>'; return; }
-    R.lista = r.retiras || []; R.pend = r.pendentes || []; R.em = Date.now(); guardarRetiras(); filtrarRetiras(); quandoRetiras();
+    R.lista = r.retiras || []; R.pend = r.pendentes || []; R.avisos = r.avisos || []; R.em = Date.now(); guardarRetiras(); filtrarRetiras(); quandoRetiras(); mostrarSino();
   });
 }
 function quandoRetiras() {
@@ -625,8 +666,11 @@ function quandoRetiras() {
   if (b) { b.textContent = 'Pendentes (' + np + ')'; b.className = 'abaR' + (R.aba === 'pend' ? ' on pd' : ''); }
 }
 function abaRetiras(a) { R.aba = a; filtrarRetiras(); }
+// Luiz 08/12: retira nao paga e o cliente nao veio em 2 dias
+function chipVencida(x) { return x.vencida ? ' <span class="chip nao" style="background:var(--vm);color:#fff">VENCIDA: ' + (x.vencida === 'faturado' ? 'Júlia vai cancelar' : 'vai ser excluída') + '</span>' : ''; }
 // Luiz 08/12: "tem que ser atualizado em tempo real" - na tela da lista atualiza sozinha a cada 25 s e ao voltar ao app
 setInterval(function () { if (S.tela === 'retiras') atualizarRetiras(); }, 12000);
+setInterval(function () { if (S.tela === 'inicio' && !document.hidden) atualizarRetiras(); }, 60000);   // 08/12: sininho no inicio
 document.addEventListener('visibilitychange', function () { if (!document.hidden && S.tela === 'retiras') atualizarRetiras(); });
 // atualiza por tras (sem tela de espera); no maximo 1 vez a cada 10 s (08/12)
 function atualizarRetiras() {
@@ -644,7 +688,7 @@ function atualizarRetiras() {
         if (d.pronto) {
           var resp = d.resposta || {};
           if (!resp.erro) {
-            R.lista = resp.retiras || []; R.pend = resp.pendentes || []; R.em = Date.now(); guardarRetiras();
+            R.lista = resp.retiras || []; R.pend = resp.pendentes || []; R.avisos = resp.avisos || []; R.em = Date.now(); guardarRetiras(); mostrarSino();
             if (R.ped) { var novo = R.lista.filter(function (y) { return y.numero === R.ped.numero; })[0]; if (novo && S.tela !== 'retira') R.ped = novo; }
             if (S.tela === 'retiras') filtrarRetiras();
           }
@@ -665,7 +709,7 @@ function filtrarRetiras() {
     $('res').innerHTML = lp.length ? '<div class="cartao">' + lp.map(function (x) {
       return '<div class="li" onclick="telaPendente(\'' + esc(x.numero) + '\')"><div class="f"><div class="t">' + esc(x.numero) + ' · ' + esc(x.cliente) + '</div>' +
         '<div class="d">' + dbr(x.data) + (x.vendedor ? ' · ' + esc(primeiro(x.vendedor)) : '') + ' · ' + x.itens.length + ' produto(s)</div>' +
-        '<span class="chip nao">' + esc(x.motivo) + '</span></div><div class="seta2">›</div></div>'; }).join('') + '</div>' :
+        '<span class="chip nao">' + esc(x.motivo) + '</span>' + chipVencida(x) + '</div><div class="seta2">›</div></div>'; }).join('') + '</div>' :
       '<div class="vazio">' + ((R.pend || []).length ? 'Nenhuma retira com essa busca.' : 'Nenhuma retira pendente agora.') + '</div>';
     return;
   }
@@ -673,7 +717,7 @@ function filtrarRetiras() {
   $('res').innerHTML = ls.length ? '<div class="cartao">' + ls.map(function (x) {
     return '<div class="li" onclick="abrirRetira(\'' + esc(x.numero) + '\')"><div class="f"><div class="t">' + esc(x.numero) + ' · ' + esc(x.cliente) + '</div>' +
       '<div class="d">' + dbr(x.data) + (x.vendedor ? ' · ' + esc(primeiro(x.vendedor)) : '') + ' · ' + x.itens.length + ' produto(s)' +
-      (x.quando ? '<br>' + esc(x.quando) : '') + '</div>' + (x.sep ? '<span class="chip ' + (/falta/i.test(x.sep) ? 'nao' : 'ok') + '">' + esc(x.sep) + '</span>' : '') +
+      (x.quando ? '<br>' + esc(x.quando) : '') + '</div>' + (x.sep ? '<span class="chip ' + (/falta/i.test(x.sep) ? 'nao' : 'ok') + '">' + esc(x.sep) + '</span>' : '') + chipVencida(x) +
       '</div><div class="seta2">›</div></div>'; }).join('') + '</div>' :
     '<div class="vazio">' + (R.lista.length ? 'Nenhuma retira com essa busca.' : 'Nenhuma retira disponível agora.') + '</div>';
 }
