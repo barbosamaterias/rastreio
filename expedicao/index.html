@@ -1187,6 +1187,18 @@ function okSom() { bipe([[1200, 0, 0.12]]); try { if (navigator.vibrate) navigat
 function erroSom() { bipe([[220, 0, 0.25], [180, 0.3, 0.35]]); try { if (navigator.vibrate) navigator.vibrate([400, 120, 400]); } catch (e) {} }
 document.addEventListener('click', somLiberar, { once: true });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+// Luiz, 09/12: "atualizei o aplicativo e nao entrou o quadro de tintas nem o historico" - o celular guardava a pagina
+// antiga. Agora, ao abrir e ao voltar para o app, confere na internet se tem versao nova e recarrega sozinho.
+var VERSAO_PAGINA = '2026-12-09b';
+function conferirVersao() {
+  if (S.tela && ['inicio', 'tintas', 'hist', 'retiras'].indexOf(S.tela) < 0) return;   // nao recarrega no meio de uma troca/retira
+  fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+    var m = /VERSAO_PAGINA = '([^']+)'/.exec(t);
+    if (m && m[1] !== VERSAO_PAGINA) location.replace(location.pathname + '?v=' + m[1]);
+  }).catch(function () {});
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) conferirVersao(); });
+setTimeout(conferirVersao, 1500);
 S.t ? (S.cur && S.cur.cliente ? telaInicio() : telaInicio()) : telaEntrar();
 </script>
 </body>
