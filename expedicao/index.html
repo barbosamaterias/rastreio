@@ -753,11 +753,59 @@ function faltaGravar() {
 function marcarBotao() { var b = $('bg'); if (!b) return; var f = faltaGravar(); b.textContent = f ? f : 'Gravar ' + (TIPO_NOME[S.cur.tipo] || '').toLowerCase(); b.disabled = !!f; }
 function escolherTipo(t) { S.cur.tipo = t; salvar(); var y = window.scrollY; telaFinal(); window.scrollTo(0, y); }
 function tirarFotoN(k) { if (!confirm('Tirar esta foto?')) return; S.cur.fotos.splice(k, 1); salvar(); var y = window.scrollY; telaFinal(); window.scrollTo(0, y); }
-function tirarFoto() {
+function tirarFoto() { abrirFotoCam('Foto do produto', true, enviarFoto); }
+// Luiz, 09/12: "na hora de usar foto ele fecha e nao tem foto" - ao abrir a camera do celular, o Android fechava o app
+// (pouca memoria) e a foto se perdia. Agora a camera abre DENTRO do app; a camera do celular fica so de reserva.
+function fotoPeloCelular(multi, aoTirar) {
   var inp = document.createElement('input');
-  inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment'); inp.multiple = true;
-  inp.onchange = function () { [].forEach.call(inp.files || [], function (f) { enviarFoto(f); }); };
+  inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment'); inp.multiple = !!multi;
+  inp.onchange = function () { [].forEach.call(inp.files || [], function (f) { aoTirar(f); }); };
   inp.click();
+}
+var FCAM = null;
+function abrirFotoCam(titulo, multi, aoTirar) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { fotoPeloCelular(multi, aoTirar); return; }
+  var f = document.createElement('div'); f.className = 'fundo'; f.id = 'ffoto';
+  f.innerHTML = '<div class="jan"><h2>' + esc(titulo) + '</h2>' +
+    '<div class="cam"><video id="fv" playsinline muted autoplay></video><div class="zoom" id="fz"></div><div class="st" id="fst">Abrindo a câmera…</div></div>' +
+    '<button class="bt vd" id="fti" disabled>Tirar foto</button>' +
+    '<button class="bt sec" style="margin-top:10px" id="fpr">' + (multi ? 'Pronto' : 'Cancelar') + '</button>' +
+    '<div style="text-align:center;margin-top:12px"><a href="#" id="fcel" style="color:#666;font-size:14px">A câmera não abriu? Usar a câmera do celular</a></div></div>';
+  document.body.appendChild(f);
+  var b = FCAM = { fim: false, parar: null, n: 0, track: null, luz: false };
+  $('fpr').onclick = fecharFotoCam;
+  $('fcel').onclick = function (e) { e.preventDefault(); fecharFotoCam(); fotoPeloCelular(multi, aoTirar); };
+  $('fti').onclick = function () {
+    var v = $('fv'), w = v.videoWidth, h = v.videoHeight; if (!w || !h) return;
+    var c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(v, 0, 0, w, h);
+    $('fti').disabled = true;
+    c.toBlob(function (blob) {
+      if (!blob) { toast('A foto não saiu. Tente de novo.'); $('fti').disabled = false; return; }
+      b.n++; okSom(); aoTirar(blob);
+      if (!multi) { fecharFotoCam(); return; }
+      $('fst').textContent = b.n + (b.n === 1 ? ' foto tirada' : ' fotos tiradas') + ' · pode tirar mais ou tocar em Pronto';
+      $('fti').disabled = false;
+    }, 'image/jpeg', 0.92);
+  };
+  navigator.mediaDevices.getUserMedia(CAM).then(function (st) {
+    if (b.fim) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
+    var v = $('fv'); v.srcObject = st; v.play(); focoContinuo(st);
+    b.parar = function () { st.getTracks().forEach(function (t) { t.stop(); }); };
+    b.track = st.getVideoTracks()[0];
+    var cap = {}; try { cap = b.track.getCapabilities ? b.track.getCapabilities() : {}; } catch (e) {}
+    if (cap.torch) { $('fz').innerHTML = '<button id="fluz">Luz</button>';
+      $('fluz').onclick = function () { b.luz = !b.luz; this.className = b.luz ? 'on' : ''; b.track.applyConstraints({ advanced: [{ torch: b.luz }] }).catch(function () {}); }; }
+    $('fst').textContent = 'Enquadre e toque em Tirar foto';
+    $('fti').disabled = false;
+  }).catch(function (e) {
+    if (b.fim) return;
+    // sem permissao / camera ocupada: usa a camera do celular, como antes
+    fecharFotoCam(); toast(msgCam(e).replace(/\s*\(ou digite o número\)|: digite o número/g, '')); fotoPeloCelular(multi, aoTirar);
+  });
+}
+function fecharFotoCam() {
+  if (FCAM) { FCAM.fim = true; try { if (FCAM.parar) FCAM.parar(); } catch (e) {} }
+  FCAM = null; var f = $('ffoto'); if (f) f.remove();
 }
 // diminui a foto (lado maior 1600 px, jpeg) para subir rapido pelo 4G; e uma miniatura para mostrar
 function reduzirFoto(arq, lado, qual) {
@@ -1029,12 +1077,7 @@ function guardarPessoaR(x, nome, tel, tit) {
 }
 function marcarRetira() { var b = $('bg'); if (!b) return; var f = faltaRetira(); b.textContent = f || 'Entregar a retira'; b.disabled = !!f; }
 function tirarFotoR(tipo, k) { if (!confirm('Tirar esta foto?')) return; R.fotos[tipo].splice(k, 1); var y = window.scrollY; telaRetira(); window.scrollTo(0, y); }
-function fotoRetira(tipo) {
-  var inp = document.createElement('input');
-  inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
-  inp.onchange = function () { [].forEach.call(inp.files || [], function (f) { enviarFotoR(f, tipo); }); };
-  inp.click();
-}
+function fotoRetira(tipo) { abrirFotoCam(tipo === 'pessoa' ? 'Foto de quem recebeu' : 'Foto do pedido assinado', false, function (f) { enviarFotoR(f, tipo); }); }
 function enviarFotoR(arq, tipo) {
   var reg = { mini: '', url: '', id: '' }, x = R.ped, lista = R.fotos[tipo];
   lista.push(reg);
@@ -1229,7 +1272,7 @@ document.addEventListener('click', somLiberar, { once: true });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 09/12: "atualizei o aplicativo e nao entrou o quadro de tintas nem o historico" - o celular guardava a pagina
 // antiga. Agora, ao abrir e ao voltar para o app, confere na internet se tem versao nova e recarrega sozinho.
-var VERSAO_PAGINA = '2026-12-09c';
+var VERSAO_PAGINA = '2026-12-09d';
 function conferirVersao() {
   if (S.tela && ['inicio', 'tintas', 'hist', 'retiras'].indexOf(S.tela) < 0) return;   // nao recarrega no meio de uma troca/retira
   fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
