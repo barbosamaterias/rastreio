@@ -71,6 +71,7 @@ h1 { font-size:22px; margin:4px 0 2px; font-weight:700; }
 .fotos { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 6px; }
 .ft { width:96px; height:96px; border-radius:12px; background:var(--cf) center/cover; position:relative; }
 .ft .st { position:absolute; left:4px; bottom:4px; font-size:11px; font-weight:700; color:#fff; background:rgba(0,0,0,.55); border-radius:6px; padding:1px 5px; }
+.ft .st.okf { background:rgba(26,127,55,.85); } .ft.er { outline:3px solid var(--vm); cursor:pointer; } .ft.er .st { background:var(--vm); }
 .ft .x { position:absolute; right:-6px; top:-6px; width:24px; height:24px; border-radius:50%; background:#1F2328; color:#fff; font-size:14px; line-height:24px; text-align:center; }
 .ft.add { display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:13px; font-weight:600; color:var(--cz); border:2px dashed #C4C9D0; background:#fff; cursor:pointer; text-align:center; padding:6px; }
 .ft.add b { font-size:30px; font-weight:300; line-height:30px; }
@@ -125,7 +126,10 @@ function post(o) {
     if (o.acao === 'cx_foto') return new Promise(function (ok) { setTimeout(function () { ok({ ok: true, url: 'https://drive.google.com/teste', id: 'x' + Date.now() }); }, 700); });
     return Promise.resolve({ ok: true, id: 'CX-teste' });
   }
-  return fetch(API, { method: 'POST', body: JSON.stringify(o) }).then(function (r) { return r.json(); });
+  // 09/12 (caixas: "as vezes da problema para salvar a foto"): sem resposta em 45 s -> erro (tenta de novo), nao fica preso
+  var ac = window.AbortController ? new AbortController() : null, tm = ac ? setTimeout(function () { ac.abort(); }, 45000) : 0;
+  return fetch(API, { method: 'POST', body: JSON.stringify(o), signal: ac ? ac.signal : undefined })
+    .then(function (r) { clearTimeout(tm); return r.json(); }, function (e) { clearTimeout(tm); throw e; });
 }
 function sessaoCaiu(r) { if (r && r.erro === 'sessao') { S.t = ''; localStorage.removeItem('cx_t'); toast('Entre de novo.'); telaEntrar(); return true; } return false; }
 
@@ -234,7 +238,9 @@ function telaPedido() {
     '<div class="cartao">' + vis.map(function (i) { return '<div class="it"><div class="q">' + esc(i.q) + ' <span>' + esc(i.u) + '</span></div><div>' + esc(i.n) + '</div></div>'; }).join('') +
     (its.length > vis.length ? '<div class="mais" onclick="S.R.todos=true;telaPedido()">Ver os ' + its.length + ' produtos</div>' : '') + '</div>' +
     '<div class="rot">Foto da nota assinada</div><div class="fotos">' + R.fotos.map(function (x, k) {
-      return '<div class="ft" style="background-image:url(' + x.mini + ')">' + (x.url ? '' : '<span class="st">enviando</span>') + '<span class="x" onclick="tirarFoto(' + k + ')">×</span></div>'; }).join('') +
+      return '<div class="ft' + (x.erro ? ' er' : '') + '" style="background-image:url(' + x.mini + ')"' + (x.erro ? ' onclick="reenviar(' + k + ')"' : '') + '>' +
+        (x.url ? '<span class="st okf">✓ enviada</span>' : x.erro ? '<span class="st">não foi · toque</span>' : '<span class="st">' + (x.tent > 1 ? 'tentando de novo' : 'enviando…') + '</span>') +
+        '<span class="x" onclick="event.stopPropagation();tirarFoto(' + k + ')">×</span></div>'; }).join('') +
     '<div class="ft add" onclick="foto()"><b>+</b>' + (R.fotos.length ? 'Outra' : 'Tirar foto') + '</div></div>' +
     '<div class="rot">Quem retirou</div><div class="opc">' +
     '<button class="op' + (R.titular === true ? ' on' : '') + '" onclick="titular(true)">O titular</button>' +
@@ -278,13 +284,19 @@ function fone(v) {
 function falta() {
   var R = S.R;
   if (!R.fotos.length) return 'Tire a foto da nota assinada';
-  if (R.fotos.some(function (x) { return !x.url; })) return 'Enviando a foto…';
+  if (R.fotos.some(function (x) { return x.erro; })) return 'A foto não foi: toque nela para reenviar';
+  if (R.fotos.some(function (x) { return !x.url; })) return R.depois ? 'Grava quando a foto subir…' : 'ENVIANDO';
   if (R.titular === null) return 'Escolha quem retirou';
   if (String(R.nome).trim().split(/\s+/).filter(function (p) { return p.length > 1; }).length < 2) return 'Digite nome e sobrenome';
   if (R.titular === false && String(R.tel).replace(/\D/g, '').length < 10) return 'Digite o telefone com DDD';
   return '';
 }
-function marcar() { var b = $('bg'); if (!b) return; var f = falta(); b.textContent = f || 'Gravar'; b.disabled = !!f; }
+function marcar() {
+  var b = $('bg'); if (!b) return; var f = falta();
+  // foto ainda subindo e o resto preenchido: ja pode tocar em Gravar (grava sozinho quando a foto terminar)
+  if (f === 'ENVIANDO') { b.textContent = 'Gravar'; b.disabled = false; return; }
+  b.textContent = f || 'Gravar'; b.disabled = !!f;
+}
 function tirarFoto(k) { if (!confirm('Tirar esta foto?')) return; S.R.fotos.splice(k, 1); redesenha(); }
 function foto() {
   var inp = document.createElement('input');
@@ -292,42 +304,65 @@ function foto() {
   inp.onchange = function () { [].forEach.call(inp.files || [], enviarFoto); };
   inp.click();
 }
-// diminui a foto (lado maior 1600 px, jpeg) para subir rapido; e uma miniatura para mostrar
-function reduzirFoto(arq, lado, qual) {
+// 09/12: a foto abre UMA vez e sai em 1280 px (jpeg 0,7: ~150-250 KB, a nota continua legivel) + a miniatura
+// (antes: 1600 px 0,8 e a foto aberta 2 vezes -> lento no celular e na subida)
+function reduzirFoto(arq) {
   return new Promise(function (ok, erro) {
     var url = URL.createObjectURL(arq), im = new Image();
     im.onload = function () {
-      var z = Math.min(1, lado / Math.max(im.width, im.height)), c = document.createElement('canvas');
-      c.width = Math.round(im.width * z); c.height = Math.round(im.height * z);
-      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-      ok(c.toDataURL('image/jpeg', qual));
+      try {
+        var z = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.round(im.width * z); c.height = Math.round(im.height * z);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        var m = document.createElement('canvas'), zm = 220 / Math.max(c.width, c.height);
+        m.width = Math.round(c.width * zm); m.height = Math.round(c.height * zm);
+        m.getContext('2d').drawImage(c, 0, 0, m.width, m.height);
+        ok([c.toDataURL('image/jpeg', 0.7), m.toDataURL('image/jpeg', 0.6)]);
+      } catch (e) { erro(e); }
     };
     im.onerror = function () { URL.revokeObjectURL(url); erro(); };
     im.src = url;
   });
 }
 function enviarFoto(arq) {
-  var R = S.R, p = S.ped, reg = { mini: '', url: '', id: '' };
-  R.fotos.push(reg);
-  Promise.all([reduzirFoto(arq, 1600, 0.8), reduzirFoto(arq, 220, 0.6)]).then(function (r) {
-    reg.mini = r[1]; redesenha();
-    return post({ acao: 'cx_foto', t: S.t, pedido: p.n, cliente: p.cli, img: r[0].split(',')[1], n: R.fotos.indexOf(reg) + 1 });
-  }).then(function (r) {
+  var R = S.R, p = S.ped, reg = { mini: '', url: '', id: '', img: '', tent: 0, erro: false };
+  R.fotos.push(reg); redesenha();
+  reduzirFoto(arq).then(function (r) {
+    reg.img = r[0].split(',')[1]; reg.mini = r[1]; subirFoto(R, p, reg);
+  }).catch(function () { erroSom(); toast('Não consegui abrir a foto. Tire de novo.'); var k = R.fotos.indexOf(reg); if (k >= 0) R.fotos.splice(k, 1); redesenha(); });
+}
+// sobe a foto; sem internet / demorou: tenta de novo sozinho (3 vezes) e NAO apaga a foto - fica "toque para reenviar"
+function subirFoto(R, p, reg) {
+  reg.tent += 1; reg.erro = false; redesenha();
+  post({ acao: 'cx_foto', t: S.t, pedido: p.n, cliente: p.cli, img: reg.img, n: R.fotos.indexOf(reg) + 1 }).then(function (r) {
     if (sessaoCaiu(r)) return;
     if (!r || !r.ok) throw new Error();
-    reg.url = r.url; reg.id = r.id; okSom();
-  }).catch(function () { erroSom(); toast('Sem internet: a foto não foi. Tire de novo.'); var k = R.fotos.indexOf(reg); if (k >= 0) R.fotos.splice(k, 1); })
-    .then(redesenha);
+    reg.url = r.url; reg.id = r.id; reg.img = ''; okSom(); redesenha();
+    if (R.depois && S.R === R && !falta()) gravar();
+  }).catch(function () {
+    if (R.fotos.indexOf(reg) < 0) return;                               // a caixa tirou a foto
+    if (reg.tent < 3) { setTimeout(function () { subirFoto(R, p, reg); }, reg.tent * 2500); redesenha(); return; }
+    reg.erro = true; R.depois = false; erroSom(); toast('A internet falhou: toque na foto para reenviar.'); redesenha();
+  });
 }
+function reenviar(k) { var R = S.R, x = R && R.fotos[k]; if (x && x.erro && x.img) { x.tent = 0; subirFoto(R, S.ped, x); } }
 function gravar() {
-  var f = falta(); if (f) { toast(f); return; }
+  var f = falta();
+  if (f === 'ENVIANDO') { S.R.depois = true; marcar(); toast('A foto está subindo: grava sozinho quando terminar.'); return; }
+  if (f) { toast(f); return; }
+  gravarAgora(1);
+}
+// 09/12: sem resposta -> tenta de novo sozinho (gravar 2 vezes nao duplica nada na Logistica)
+function gravarAgora(tent) {
+  var f = falta(); if (f) { toast(f); marcar(); return; }
   var p = S.ped, R = S.R, nome = String(R.nome).replace(/\s+/g, ' ').trim();
-  $('bg').disabled = true; $('bg').textContent = 'Gravando…';
+  R.depois = false;
+  if ($('bg')) { $('bg').disabled = true; $('bg').textContent = tent > 1 ? 'Gravando… (tentando de novo)' : 'Gravando…'; }
   var dados = { pedido: p.n, cliente: p.cli, nome: nome, titular: R.titular, telefone: R.titular ? '' : R.tel,
     fotos: R.fotos.map(function (x) { return { url: x.url, id: x.id }; }), em: new Date().toISOString() };
   post({ acao: 'cx_gravar', t: S.t, dados: dados }).then(function (r) {
     if (sessaoCaiu(r)) return;
-    if (!r.ok) throw new Error(r.erro === 'telefone' ? 'Falta o telefone.' : r.erro === 'foto' ? 'Falta a foto.' : 'Não gravou. Tente de novo.');
+    if (!r.ok) { var e = new Error(r.erro === 'telefone' ? 'Falta o telefone.' : r.erro === 'foto' ? 'Falta a foto.' : 'Não gravou. Tente de novo.'); e.resp = 1; throw e; }
     S.feitos[p.n] = { nome: nome, tel: dados.telefone, titular: R.titular, em: new Date().toISOString(), caixa: S.nome };
     localStorage.setItem('cx_feitos', JSON.stringify(S.feitos)); guardarPessoa(p, nome, dados.telefone, R.titular); okSom(); S.R = null;
     S.tela = 'feito';
@@ -337,7 +372,10 @@ function gravar() {
       '<button class="bt" onclick="telaLista()">Voltar para a lista</button></div>';
     window.scrollTo(0, 0);
     setTimeout(function () { if (S.tela === 'feito') telaLista(); }, 2500);
-  }).catch(function (e) { $('bg').disabled = false; marcar(); toast(e.message || 'Sem internet: não gravou. Tente de novo.'); });
+  }).catch(function (e) {
+    if (!e.resp && tent < 3 && S.R === R) { setTimeout(function () { if (S.R === R) gravarAgora(tent + 1); }, tent * 2500); return; }
+    erroSom(); marcar(); toast(e.resp ? e.message : 'A internet falhou: não gravou. Toque em Gravar de novo.');
+  });
 }
 
 // ------------------------------------------------------------------ sons
