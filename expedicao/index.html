@@ -196,6 +196,15 @@ var FICT = {
     pendentes: [{ numero: '508720', cliente: 'ANA LUCIA FERREIRA', data: '2026-12-07 10:45', vendedor: 'LUIS GUSTAVO', motivo: 'Aguardando pagamento Pix: o link Pix ainda não aparece pago na Rede', vencida: 'excluir', itens: [{ c: '4185', q: '3', u: 'UN', n: 'ESPUMA EXPANSIVA 500ML' }] }],
     avisos: [{ id: '508720|vencida|2026-12-09', numero: '508720', cliente: 'ANA LUCIA FERREIRA', em: '2026-12-10 08:00:00', tipo: 'retira_vencida', texto: 'Retira vencida: o cliente não veio retirar e não pagou. Pedido NÃO faturado: vai ser excluído no UniPlus.' },
              { id: '508600|excluida', numero: '508600', cliente: 'PEDRO HENRIQUE', em: '2026-12-09 17:10:00', tipo: 'retira_excluida', texto: 'Pedido EXCLUÍDO no UniPlus: o cliente não veio retirar e não pagou em 2 dias. A mercadoria voltou para o estoque.' }] },
+  tintas: { erro: '', fazer: [
+      { numero: '510588', cliente: 'FLAVIA CRISTINA BARBOSA', vendedor: 'MAICON', data: '2026-12-09 07:00', quadro: 'RETIRA NA LOJA', liberado: true, motivo: '',
+        itens: [{ c: '104803', n: 'SUVINIL TOQUE FOSCO BASE B2 16L', q: '1', u: 'LA', cor: 'Tubarão cinza (D380)', base: 'B2' }] },
+      { numero: '510628', cliente: 'CAMILA ALVES FARIA', vendedor: 'VICTOR ALVES', data: '2026-12-09 07:47', quadro: 'ENTREGA', liberado: true, motivo: '',
+        itens: [{ c: '102996', n: 'MAZA ACRILICO LITORAL E CAMPO - BASE A 16L', q: '1', u: 'LA', cor: 'PALHA (RM010)', base: 'A' }] }],
+    pendentes: [{ numero: '510640', cliente: 'JOSE ROBERTO LIMA', vendedor: 'LUIS GUSTAVO', data: '2026-12-09 08:10', quadro: 'ENTREGA', liberado: false,
+        motivo: 'BASE ERRADA: a cor Ouro Branco A162 é base A2', itens: [{ c: '101180', n: 'SUVINIL TOQUE FOSCO BASE C2 0,8L', q: '1', u: 'LT', cor: 'ouro branco', base: 'C2', erro: 'BASE ERRADA: a cor Ouro Branco A162 é base A2' }] }],
+    feitas: [{ numero: '510600', cliente: 'MARIA HELENA COSTA', vendedor: 'MAICON', data: '2026-12-09 07:20', quadro: 'RETIRA NA EXPEDIÇÃO', liberado: true,
+        feita: { em: '2026-12-09 08:02:10', quem: 'Lucas Gonçalves (app Expedição)' }, itens: [{ c: '101180', n: 'SUVINIL TOQUE FOSCO BASE C2 0,8L', q: '1', u: 'LT', cor: 'preto absoluto', base: 'C2' }] }] },
   clientes: [{ cod: '1201', nome: 'MARIA APARECIDA SOUZA', doc: '123.456.789-00', bairro: 'JD QUISISANA', cidade: 'POÇOS DE CALDAS' },
              { cod: '1388', nome: 'MARIA HELENA COSTA', doc: '', bairro: 'CENTRO', cidade: 'POÇOS DE CALDAS' }],
   compras: { cliente: { cod: '1201', nome: 'MARIA APARECIDA SOUZA', doc: '123.456.789-00' }, prazo: 7, erro: '', consultado_em: '2026-12-06 10:00:00',
@@ -217,6 +226,7 @@ function get(q) {
     if (q.api === 'trc_sal') return Promise.resolve({ ok: true, nome: q.nome, tipo: 'v', k: q.nome });
     if (q.api === 'trc_config') return Promise.resolve({ ok: true, nome: S.nome, todos: true, config: { prazo: 7 } });
     if (q.api === 'trc_resposta') return new Promise(function (ok) { setTimeout(function () {
+      if (q.id === 'tin') return ok({ ok: true, pronto: true, resposta: JSON.parse(JSON.stringify(FICT.tintas)) });
       ok({ ok: true, pronto: true, resposta: q.id === 'ret' ? JSON.parse(JSON.stringify(FICT.retiras)) : q.id === 'cli' ? { clientes: FICT.clientes, erro: '' } : JSON.parse(JSON.stringify(FICT.compras)) }); }, 900); });
   }
   return fetch(API + '?' + new URLSearchParams(q).toString()).then(function (r) { return r.json(); });
@@ -224,6 +234,12 @@ function get(q) {
 function post(o) {
   if (TESTE) {
     if (o.acao === 'trc_login') return Promise.resolve({ ok: true, t: 'teste', nome: o.nome, todos: true });
+    if (o.acao === 'trc_buscar' && /^__tinta/.test(o.busca)) {
+      var pt = o.busca.split('|');
+      if (pt[0] === '__tintafeita__') { var i = FICT.tintas.fazer.findIndex(function (p) { return p.numero === pt[1]; }); if (i >= 0) { var p = FICT.tintas.fazer.splice(i, 1)[0]; p.feita = { em: '2026-12-09 08:30:00', quem: S.nome + ' (app Expedição)' }; FICT.tintas.feitas.unshift(p); } }
+      if (pt[0] === '__tintavolta__') { var j = FICT.tintas.feitas.findIndex(function (p) { return p.numero === pt[1]; }); if (j >= 0) { var q2 = FICT.tintas.feitas.splice(j, 1)[0]; q2.feita = null; FICT.tintas.fazer.push(q2); } }
+      return Promise.resolve({ ok: true, id: 'tin' });
+    }
     if (o.acao === 'trc_buscar') return Promise.resolve({ ok: true, id: o.busca === '__retiras__' ? 'ret' : o.tipo === 'clientes' ? 'cli' : 'cmp' });
     if (o.acao === 'trc_foto') return new Promise(function (ok) { setTimeout(function () { ok({ ok: true, url: 'https://drive.google.com/teste', id: 'x' + Date.now() }); }, 700); });
     return Promise.resolve({ ok: true, id: 'TA-teste' });
@@ -284,6 +300,10 @@ function telaInicio() {
   if (S.cur) { S.cur = null; salvar(); }
   if (!soRet) h += '<div class="grande" onclick="novaTroca()"><div class="gt">Iniciar uma nova troca ou devolução</div><div class="gs">Buscar o cliente e ver o que ele comprou</div><div class="seta">›</div></div>';
   h += '<div class="grande" style="background:var(--az)" onclick="telaRetiras()"><div class="gt">Entregar uma retira</div><div class="gs">Foto do pedido assinado e nome de quem recebeu</div><div class="seta">›</div></div>';
+  // Luiz 09/12: tintas da maquina (pedidos liberados) - fazer e dar o OK
+  var nt = (T.lista && T.lista.fazer || []).length;
+  h += '<div class="grande" style="background:var(--rx)" onclick="telaTintas()"><div class="gt">Tintas liberadas para fazer' + (nt ? ' (' + nt + ')' : '') +
+    '</div><div class="gs">Tinta da máquina dos pedidos liberados</div><div class="seta">›</div></div>';
   // Luiz 08/12: troca/devolucao feita sem o nº do documento do contas a pagar (credito do cliente no UniPlus)
   if (!soRet) h += '<div id="semdoc">' + htmlSemDoc() + '</div>';
   var hoje = new Date().toISOString().slice(0, 10), hs = S.hist.filter(function (x) { return String(x.em || '').slice(0, 10) === hoje; });
@@ -292,6 +312,7 @@ function telaInicio() {
       esc(x.resumo) + ' · ' + esc(String(x.em).slice(11, 16)) + '</div></div></div>'; }).join('') : '<div class="vazio">Nenhuma ainda.</div>') + '</div></div>';
   $('app').innerHTML = h;
   setTimeout(atualizarRetiras, 300);   // 07/12: ja deixa a lista de retiras pronta enquanto ele esta no inicio
+  setTimeout(atualizarTintas, 900);
   if (!soRet) setTimeout(atualizarSemDoc, 600);
   get({ api: 'trc_config', t: S.t }).then(function (d) { if (sessaoCaiu(d)) return; if (d.ok) { var antes = soRetira(); S.cfg = d.config || S.cfg; S.todos = !!d.todos; localStorage.setItem('trc_cfg', JSON.stringify(S.cfg)); if (antes !== soRetira() && S.tela === 'inicio') telaInicio(); } }).catch(function () {});
 }
@@ -364,6 +385,88 @@ function abrirDoc(k) {
     mandar('__semcred__|' + x.id, 'Gravado: sem crédito.');
   };
 }
+// ------------------------------------------------------------------ TINTAS DA MAQUINA (Luiz, 09/12/2026)
+// "todo pedido de maquina de tinta (base A, B, C) registrado no app: quadro TINTAS LIBERADAS PARA FAZER (so pedido
+// liberado) e a tela das tintas feitas, com o OK de que a tinta do pedido foi feita". Base errada para a cor ou sem a
+// cor = nao pode fazer (fica em Aguardando com o motivo). Vai pela fila das buscas: '__tintas__' = lista;
+// '__tintafeita__|pedido' = OK; '__tintavolta__|pedido' = desfaz.
+var T = { lista: null, em: 0, buscando: false, aba: 'fazer' };
+(function () { var g = lerJ('exp_tintas', null); if (g && g.lista && Date.now() - (g.em || 0) < 6 * 3600 * 1000) { T.lista = g.lista; T.em = g.em; } })();
+function guardarTintas(r) { T.lista = { fazer: r.fazer || [], pendentes: r.pendentes || [], feitas: r.feitas || [] }; T.em = Date.now(); try { localStorage.setItem('exp_tintas', JSON.stringify({ em: T.em, lista: T.lista })); } catch (e) {} }
+function atualizarTintas(forcar) {
+  if (T.buscando || (!forcar && Date.now() - (T.em || 0) < 10000)) return;
+  T.buscando = true; quandoTintas();
+  pedirLogistica('__tintas__', function (r) {
+    T.buscando = false;
+    if (!r.erro) guardarTintas(r);
+    if (S.tela === 'tintas') mostrarTintas(); else if (S.tela === 'inicio') { var nt = (T.lista.fazer || []).length; var g = document.querySelector('.grande[onclick="telaTintas()"] .gt'); if (g) g.textContent = 'Tintas liberadas para fazer' + (nt ? ' (' + nt + ')' : ''); }
+  }, function () { T.buscando = false; quandoTintas(); });
+}
+setInterval(function () { if (S.tela === 'tintas' && !document.hidden) atualizarTintas(); }, 15000);
+function telaTintas() {
+  S.tela = 'tintas'; window.scrollTo(0, 0);
+  $('app').innerHTML = topo(true, 'telaInicio()') + '<div class="wrap"><h1>Tintas da máquina</h1>' +
+    '<p class="sub">Só aparecem os pedidos liberados. Fez a tinta? Toque em “Tinta feita”.</p>' +
+    '<div style="display:flex;gap:6px;margin:0 0 10px"><button id="tF" class="abaR" onclick="abaTintas(\'fazer\')"></button>' +
+    '<button id="tO" class="abaR" onclick="abaTintas(\'feitas\')"></button><button id="tP" class="abaR" onclick="abaTintas(\'pendentes\')"></button></div>' +
+    '<div id="tat" class="d" style="font-size:12px;color:#888;margin:2px 2px 8px"></div><div id="tres"></div></div>';
+  if (T.lista) { mostrarTintas(); atualizarTintas(true); return; }
+  $('tres').innerHTML = '<div class="espera"><div class="roda"></div>Consultando a Logística…</div>';
+  atualizarTintas(true);
+}
+function abaTintas(a) { T.aba = a; mostrarTintas(); }
+function quandoTintas() {
+  var e = $('tat'); if (!e || S.tela !== 'tintas') return;
+  if (T.buscando) { e.textContent = 'Atualizando a lista…'; return; }
+  var m = Math.round((Date.now() - (T.em || 0)) / 60000);
+  e.textContent = T.em ? 'Lista atualizada ' + (m < 1 ? 'agora' : 'há ' + m + ' min') : '';
+}
+function htmlTinta(p, modo) {
+  var its = (p.itens || []).map(function (t) {
+    return '<div class="it" style="cursor:default"><div class="nm">' + esc(t.n) +
+      '<div class="cd">Cor: <b style="color:var(--tx);font-size:14px">' + esc(t.cor || '— sem cor —') + '</b>' + (t.base ? ' · base ' + esc(t.base) : '') + '</div>' +
+      (t.erro ? '<span class="chip nao">' + esc(t.erro) + '</span>' : '') + '</div>' +
+      '<div class="qt">' + esc(t.q) + ' <span class="un">' + esc(t.u) + '</span></div></div>'; }).join('');
+  var fim = '';
+  if (modo === 'fazer') fim = '<button class="bconf" onclick="tintaFeita(\'' + esc(p.numero) + '\')">Tinta feita</button>';
+  else if (modo === 'feitas') fim = '<div class="rpag">✓ Feita por ' + esc(String((p.feita || {}).quem || '').replace(' (app Expedição)', '')) + ' · ' + dbr((p.feita || {}).em) + ' às ' + esc(String((p.feita || {}).em || '').slice(11, 16)) + '</div>' +
+    '<button class="bt sec" style="margin-top:8px;padding:9px;font-size:14px" onclick="tintaVolta(\'' + esc(p.numero) + '\')">Voltar para “para fazer”</button>';
+  else fim = '<div class="rinfo" style="background:var(--vmc);color:var(--vm)"><b>Não fazer ainda:</b> ' + esc(p.motivo || 'pedido não liberado') + '</div>';
+  return '<div class="cartao rcab"><span class="tipoexp" style="background:var(--rx)">' + esc(p.quadro || '') + '</span>' +
+    '<div class="rt"><b>Pedido ' + esc(p.numero) + '</b> · ' + esc(p.cliente) + '</div>' +
+    (p.vendedor ? '<div class="rl">Vendedor · ' + esc(primeiro(p.vendedor)) + '</div>' : '') +
+    '<div class="rl">' + feitoEm(p.data) + '</div>' + its + fim + '</div>';
+}
+function mostrarTintas() {
+  if (!$('tres') || !T.lista) return;
+  quandoTintas();
+  var L = T.lista, nomes = { fazer: 'Para fazer', feitas: 'Feitas', pendentes: 'Aguardando' };
+  [['tF', 'fazer'], ['tO', 'feitas'], ['tP', 'pendentes']].forEach(function (x) {
+    var b = $(x[0]); if (!b) return;
+    b.textContent = nomes[x[1]] + ' (' + (L[x[1]] || []).length + ')';
+    b.className = 'abaR' + (T.aba === x[1] ? ' on' + (x[1] === 'pendentes' ? ' pd' : '') : '');
+  });
+  var ls = L[T.aba] || [];
+  $('tres').innerHTML = ls.length ? ls.map(function (p) { return htmlTinta(p, T.aba); }).join('') :
+    '<div class="vazio">' + (T.aba === 'fazer' ? 'Nenhuma tinta para fazer agora.' : T.aba === 'feitas' ? 'Nenhuma tinta feita ainda.' : 'Nenhuma tinta aguardando.') + '</div>';
+}
+function mandarTinta(busca, txt) {
+  toast('Gravando…');
+  pedirLogistica(busca, function (r) {
+    if (r.erro) { erroSom(); toast(r.erro); }
+    else { okSom(); toast(txt); }
+    guardarTintas(r); mostrarTintas();
+  }, function (m) { erroSom(); toast(m); });
+}
+function tintaFeita(n) {
+  if (!confirm('A tinta do pedido ' + n + ' foi feita?')) return;
+  mandarTinta('__tintafeita__|' + n, 'Tinta do pedido ' + n + ' feita.');
+}
+function tintaVolta(n) {
+  if (!confirm('Voltar o pedido ' + n + ' para "para fazer"?')) return;
+  mandarTinta('__tintavolta__|' + n, 'Pedido ' + n + ' voltou para fazer.');
+}
+
 function novaTroca() {
   if (S.cur && S.cur.cliente && !confirm('Começar outra? A troca que estava em andamento será descartada.')) return;
   S.cur = { etapa: 'busca', busca: '', cliente: null, res: null, pedido: '', qtd: {}, bip: {}, tipo: '', motivo: '', fotos: [] };
