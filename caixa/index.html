@@ -77,6 +77,9 @@ h1 { font-size:22px; margin:4px 0 2px; font-weight:700; }
 .opc { display:flex; gap:8px; margin:6px 0 14px; }
 .op { flex:1; border:2px solid var(--ln); border-radius:12px; padding:12px 8px; font-size:15px; font-weight:600; background:#fff; color:var(--tx); }
 .op.on { border-color:var(--vm); background:var(--vmc); color:var(--vm); }
+.pes { display:flex; flex-direction:column; gap:6px; margin:0 0 14px; }
+.ps { display:flex; justify-content:space-between; align-items:center; gap:10px; text-align:left; border:1px solid var(--ln); background:#fff; border-radius:12px; padding:11px 14px; font-size:15px; color:var(--tx); }
+.ps span { color:var(--cz); font-size:13px; white-space:nowrap; } .ps.on { border-color:var(--vd); background:var(--vdc); } .ps.on b { color:var(--vd); }
 .feito { text-align:center; padding:26px 6px 10px; }
 .feito .ok { width:72px; height:72px; border-radius:50%; background:var(--vd); color:#fff; font-size:40px; line-height:72px; margin:0 auto 12px; }
 .reg { background:var(--vdc); color:var(--vd); border-radius:12px; padding:12px 14px; font-size:15px; margin-bottom:12px; }
@@ -105,7 +108,7 @@ function topo(sair, volta) {
 // ?teste no endereco = dados ficticios, nada vai para a nuvem
 var TESTE = /[?&#]teste/.test(location.href);
 var FICT = [
-  { n: '510224', cli: 'PAULO DONIZETTI GONCALVES (RCT)', v: 129, vend: 'Lucas Prado', h: '12:48', cond: '30 dias', itens: [{ q: '10', u: 'SC', n: 'CIMENTO CP II 50 KG' }, { q: '2', u: 'M3', n: 'AREIA MEDIA' }] },
+  { n: '510224', cli: 'PAULO DONIZETTI GONCALVES (RCT)', cc: '5501', pes: [{ nome: 'Carlos Pereira', tel: '(35) 99876-5432', titular: false }, { nome: 'Paulo Donizetti', tel: '', titular: true }], v: 129, vend: 'Lucas Prado', h: '12:48', cond: '30 dias', itens: [{ q: '10', u: 'SC', n: 'CIMENTO CP II 50 KG' }, { q: '2', u: 'M3', n: 'AREIA MEDIA' }] },
   { n: '510223', cli: 'MARIA VITORIA DE SOUZA SILVA', v: 120.8, vend: 'Ana Paula', h: '12:47', cond: '30 dias', itens: [{ q: '1', u: 'GL', n: 'TINTA ACRILICA BRANCO 3,6 L' }] },
   { n: '510210', cli: 'EBERLE RICARDO CAMILO', v: 344, vend: 'Pedro Henrique', h: '12:24', cond: '30 dias', canc: true, itens: [{ q: '4', u: 'UN', n: 'TELHA FIBROCIMENTO 2,44' }] }];
 function get(q) {
@@ -236,6 +239,10 @@ function telaPedido() {
     '<div class="rot">Quem retirou</div><div class="opc">' +
     '<button class="op' + (R.titular === true ? ' on' : '') + '" onclick="titular(true)">O titular</button>' +
     '<button class="op' + (R.titular === false ? ' on' : '') + '" onclick="titular(false)">Outra pessoa</button></div>' +
+    (pessoas(p).length ? '<div class="lbl" style="margin:-4px 2px 6px">Já retiraram para este cliente · toque para preencher</div><div class="pes">' +
+      pessoas(p).map(function (x, k) { var on = R.nome === x.nome && R.titular === !!x.titular;
+        return '<button class="ps' + (on ? ' on' : '') + '" onclick="usarPessoa(' + k + ')"><b>' + esc(x.nome) + '</b><span>' +
+          (x.titular ? 'titular' : esc(x.tel || 'sem telefone')) + '</span></button>'; }).join('') + '</div>' : '') +
     '<label class="lbl">Nome e sobrenome de quem retirou</label>' +
     '<input id="rn" class="campo" autocomplete="off" autocapitalize="words" value="' + esc(R.nome) + '" oninput="S.R.nome=this.value;marcar()">' +
     (R.titular === false ? '<label class="lbl">Telefone de quem retirou (com DDD)</label>' +
@@ -243,6 +250,21 @@ function telaPedido() {
     '<div class="msg" id="m"></div></div>' +
     '<div class="barra"><div class="in"><button class="bt vd" id="bg" onclick="gravar()">Gravar</button></div></div>';
   $('app').innerHTML = h; marcar();
+}
+// Luiz 09/12: quem ja retirou para o cliente (vem da Logistica, gravado na 1a vez) + o que este celular gravou agora
+function pessoas(p) {
+  var loc = (lerJ('cx_pes', {})[p.cc || p.cli] || []), vis = {}, out = [];
+  loc.concat(p.pes || []).forEach(function (x) { var k = String(x.nome).toUpperCase(); if (x.nome && !vis[k]) { vis[k] = 1; out.push(x); } });
+  return out.slice(0, 8);
+}
+function usarPessoa(k) {
+  var x = pessoas(S.ped)[k]; if (!x) return;
+  S.R.titular = !!x.titular; S.R.nome = x.nome; S.R.tel = x.titular ? '' : (x.tel || ''); redesenha();
+}
+function guardarPessoa(p, nome, tel, tit) {
+  var d = lerJ('cx_pes', {}), k = p.cc || p.cli;
+  d[k] = [{ nome: nome, tel: tel, titular: tit }].concat((d[k] || []).filter(function (x) { return String(x.nome).toUpperCase() !== nome.toUpperCase(); })).slice(0, 8);
+  localStorage.setItem('cx_pes', JSON.stringify(d));
 }
 function redesenha() { if (S.tela === 'pedido') { var y = window.scrollY; telaPedido(); window.scrollTo(0, y); } }
 function titular(v) { S.R.titular = v; redesenha(); var i = $('rn'); if (i && !i.value) i.focus(); }
@@ -307,7 +329,7 @@ function gravar() {
     if (sessaoCaiu(r)) return;
     if (!r.ok) throw new Error(r.erro === 'telefone' ? 'Falta o telefone.' : r.erro === 'foto' ? 'Falta a foto.' : 'Não gravou. Tente de novo.');
     S.feitos[p.n] = { nome: nome, tel: dados.telefone, titular: R.titular, em: new Date().toISOString(), caixa: S.nome };
-    localStorage.setItem('cx_feitos', JSON.stringify(S.feitos)); okSom(); S.R = null;
+    localStorage.setItem('cx_feitos', JSON.stringify(S.feitos)); guardarPessoa(p, nome, dados.telefone, R.titular); okSom(); S.R = null;
     S.tela = 'feito';
     $('app').innerHTML = topo(true) + '<div class="wrap"><div class="feito"><div class="ok">✓</div><h1>Registrado</h1>' +
       '<p class="sub">Pedido ' + esc(p.n) + ' retirado por <b>' + esc(nome) + '</b>' + (dados.telefone ? ' · ' + esc(dados.telefone) : '') +
