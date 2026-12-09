@@ -304,20 +304,21 @@ function foto() {
   inp.onchange = function () { [].forEach.call(inp.files || [], enviarFoto); };
   inp.click();
 }
-// 09/12: a foto abre UMA vez e sai em 1280 px (jpeg 0,7: ~150-250 KB, a nota continua legivel) + a miniatura
-// (antes: 1600 px 0,8 e a foto aberta 2 vezes -> lento no celular e na subida)
+// 09/12: a foto abre UMA vez e sai em 1600 px jpeg 0,85 (Luiz: "tem que ficar bem legivel, bem bonita") + a miniatura
+// (antes a foto era aberta 2 vezes -> lento no celular)
 function reduzirFoto(arq) {
   return new Promise(function (ok, erro) {
     var url = URL.createObjectURL(arq), im = new Image();
     im.onload = function () {
       try {
-        var z = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        var z = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas');
         c.width = Math.round(im.width * z); c.height = Math.round(im.height * z);
-        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        var g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+        g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
         var m = document.createElement('canvas'), zm = 220 / Math.max(c.width, c.height);
         m.width = Math.round(c.width * zm); m.height = Math.round(c.height * zm);
         m.getContext('2d').drawImage(c, 0, 0, m.width, m.height);
-        ok([c.toDataURL('image/jpeg', 0.7), m.toDataURL('image/jpeg', 0.6)]);
+        ok([c.toDataURL('image/jpeg', 0.85), m.toDataURL('image/jpeg', 0.6)]);
       } catch (e) { erro(e); }
     };
     im.onerror = function () { URL.revokeObjectURL(url); erro(); };
