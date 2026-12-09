@@ -304,6 +304,9 @@ function telaInicio() {
   var nt = (T.lista && T.lista.fazer || []).length;
   h += '<div class="grande" style="background:var(--rx)" onclick="telaTintas()"><div class="gt">Tintas liberadas para fazer' + (nt ? ' (' + nt + ')' : '') +
     '</div><div class="gs">Tinta da máquina dos pedidos liberados</div><div class="seta">›</div></div>';
+  // Luiz 09/12: historico das tintas feitas e das retiras entregues (por dia, nome do cliente ou nº do pedido)
+  h += '<div class="grande" style="background:#4b5563" onclick="telaHist()"><div class="gt">Histórico</div>' +
+    '<div class="gs">Tintas feitas e retiras entregues</div><div class="seta">›</div></div>';
   // Luiz 08/12: troca/devolucao feita sem o nº do documento do contas a pagar (credito do cliente no UniPlus)
   if (!soRet) h += '<div id="semdoc">' + htmlSemDoc() + '</div>';
   var hoje = new Date().toISOString().slice(0, 10), hs = S.hist.filter(function (x) { return String(x.em || '').slice(0, 10) === hoje; });
@@ -465,6 +468,76 @@ function tintaFeita(n) {
 function tintaVolta(n) {
   if (!confirm('Voltar o pedido ' + n + ' para "para fazer"?')) return;
   mandarTinta('__tintavolta__|' + n, 'Pedido ' + n + ' voltou para fazer.');
+}
+
+// ------------------------------------------------------------------ HISTORICO (Luiz, 09/12/2026)
+// "aba de historico: todas as tintas feitas e todas as retiras entregues, quanto foi entregue, os horarios dos pedidos;
+// filtrar por dia, pesquisar por nome do cliente e por numero do pedido". '__hist__|aaaa-mm-dd|texto' (com texto: 90 dias).
+var H = { dia: '', texto: '', aba: 'retiras', r: null, buscando: false };
+function hojeLocal() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function hora(s) { return String(s || '').slice(11, 16); }
+function reais(v) { return 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function telaHist() {
+  S.tela = 'hist'; window.scrollTo(0, 0);
+  if (!H.dia) H.dia = hojeLocal();
+  $('app').innerHTML = topo(true, 'telaInicio()') + '<div class="wrap"><h1>Histórico</h1>' +
+    '<p class="sub">Escolha o dia, ou pesquise pelo nome do cliente ou o número do pedido (últimos 90 dias).</p>' +
+    '<div style="display:flex;gap:6px;margin:0 0 8px"><button class="bt sec" style="width:auto;padding:10px 14px" onclick="diaHist(-1)">‹</button>' +
+    '<input id="hd" type="date" class="campo" style="margin:0;flex:1" value="' + H.dia + '" onchange="H.dia=this.value;H.texto=\'\';$(\'hq\').value=\'\';buscarHist()">' +
+    '<button class="bt sec" style="width:auto;padding:10px 14px" onclick="diaHist(1)">›</button></div>' +
+    '<div style="display:flex;gap:6px;margin:0 0 10px"><input id="hq" class="campo" style="margin:0;flex:1" autocomplete="off" placeholder="Nome do cliente ou nº do pedido" value="' + esc(H.texto) + '" onkeydown="if(event.key===\'Enter\')pesqHist()">' +
+    '<button class="bt" style="width:auto;padding:10px 16px" onclick="pesqHist()">Buscar</button></div>' +
+    '<div style="display:flex;gap:6px;margin:0 0 10px"><button id="hR" class="abaR" onclick="abaHist(\'retiras\')"></button><button id="hT" class="abaR" onclick="abaHist(\'tintas\')"></button></div>' +
+    '<div id="hinfo" class="d" style="font-size:12px;color:#888;margin:2px 2px 8px"></div><div id="hres"></div></div>';
+  buscarHist();
+}
+function diaHist(k) {
+  var d = new Date(H.dia + 'T12:00:00'); d.setDate(d.getDate() + k);
+  H.dia = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  H.texto = ''; telaHist();
+}
+function pesqHist() { H.texto = ($('hq').value || '').trim(); buscarHist(); }
+function abaHist(a) { H.aba = a; mostrarHist(); }
+function buscarHist() {
+  H.buscando = true; H.r = null;
+  $('hres').innerHTML = '<div class="espera"><div class="roda"></div>Consultando a Logística…</div>'; mostrarHist();
+  var pedido = H.dia + '|' + H.texto.replace(/\|/g, ' ');
+  pedirLogistica('__hist__|' + pedido, function (r) {
+    if (S.tela !== 'hist' || (H.dia + '|' + H.texto.replace(/\|/g, ' ')) !== pedido) return;
+    H.buscando = false; H.r = r; mostrarHist();
+  }, function (m) { H.buscando = false; if (S.tela === 'hist') { erroSom(); $('hres').innerHTML = '<div class="vazio">' + esc(m) + '</div>'; } });
+}
+function htmlItensHist(its, tinta) {
+  return (its || []).map(function (t) {
+    return '<div class="it" style="cursor:default"><div class="nm">' + esc(t.n) + (tinta ? '<div class="cd">Cor: <b style="color:var(--tx)">' + esc(t.cor || '—') + '</b></div>' : '') +
+      '</div><div class="qt">' + esc(t.q) + ' <span class="un">' + esc(t.u) + '</span></div></div>'; }).join('');
+}
+function mostrarHist() {
+  var r = H.r || {}, nr = (r.retiras || []).length, nt = (r.tintas || []).length;
+  if ($('hR')) { $('hR').textContent = 'Retiras entregues' + (H.r ? ' (' + nr + ')' : ''); $('hR').className = 'abaR' + (H.aba === 'retiras' ? ' on' : ''); }
+  if ($('hT')) { $('hT').textContent = 'Tintas feitas' + (H.r ? ' (' + nt + ')' : ''); $('hT').className = 'abaR' + (H.aba === 'tintas' ? ' on' : ''); }
+  if (!H.r || !$('hres')) return;
+  var tot = (r.retiras || []).reduce(function (s, x) { return s + Number(x.valor || 0); }, 0);
+  $('hinfo').textContent = (H.texto ? 'Pesquisa “' + H.texto + '” nos últimos 90 dias' : 'Dia ' + dbr(H.dia)) +
+    (H.aba === 'retiras' && nr ? ' · total entregue ' + reais(tot) : '');
+  var h;
+  if (H.aba === 'retiras') h = nr ? r.retiras.map(function (x) {
+    return '<div class="cartao rcab"><div class="rt"><b>Pedido ' + esc(x.numero) + '</b> · ' + esc(x.cliente) + '</div>' +
+      '<div class="rl">Valor do pedido · <b>' + reais(x.valor) + '</b></div>' +
+      (x.vendedor ? '<div class="rl">Vendedor · ' + esc(primeiro(x.vendedor)) + '</div>' : '') +
+      '<div class="rl">Pedido feito ' + dbr(x.pedido_em) + (hora(x.pedido_em) ? ' às ' + hora(x.pedido_em) : '') + '</div>' +
+      htmlItensHist(x.itens) +
+      '<div class="rpag">✓ Entregue ' + dbr(x.entregue_em) + ' às ' + hora(x.entregue_em) + (x.retirou ? ' para <b>' + esc(x.retirou) + '</b>' : '') +
+      (x.por ? ' · por ' + esc(primeiro(x.por)) : '') + '</div></div>'; }).join('') : '<div class="vazio">Nenhuma retira entregue' + (H.texto ? ' com essa pesquisa.' : ' neste dia.') + '</div>';
+  else h = nt ? r.tintas.map(function (x) {
+    return '<div class="cartao rcab"><span class="tipoexp" style="background:var(--rx)">' + esc(x.quadro || '') + '</span>' +
+      '<div class="rt"><b>Pedido ' + esc(x.numero) + '</b> · ' + esc(x.cliente) + '</div>' +
+      (x.vendedor ? '<div class="rl">Vendedor · ' + esc(primeiro(x.vendedor)) + '</div>' : '') +
+      '<div class="rl">Pedido feito ' + dbr(x.pedido_em) + (hora(x.pedido_em) ? ' às ' + hora(x.pedido_em) : '') + '</div>' +
+      htmlItensHist(x.itens, true) +
+      '<div class="rpag">✓ Tinta feita ' + dbr(x.feita_em) + ' às ' + hora(x.feita_em) + (x.por ? ' por ' + esc(primeiro(x.por)) : '') + '</div></div>'; }).join('') :
+    '<div class="vazio">Nenhuma tinta feita' + (H.texto ? ' com essa pesquisa.' : ' neste dia.') + '</div>';
+  $('hres').innerHTML = h;
 }
 
 function novaTroca() {
