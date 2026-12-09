@@ -38,6 +38,13 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 .rot { font-size:12px; color:var(--cz); letter-spacing:.6px; font-weight:600; text-transform:uppercase; margin:18px 2px 8px; }
 .campo { display:block; width:100%; font-size:17px; padding:13px 14px; border-radius:12px; border:0; background:var(--cf); margin:6px 0 14px; color:var(--tx); font-family:inherit; }
 .lbl { font-size:13px; color:var(--cz); }
+/* Luiz 09/12: quem retirou igual ao app do Caixa (titular / outra pessoa + quem ja retirou para o cliente) */
+.opc { display:flex; gap:8px; margin:6px 0 14px; }
+.op { flex:1; border:2px solid var(--ln); border-radius:12px; padding:12px 8px; font-size:15px; font-weight:600; background:#fff; color:var(--tx); }
+.op.on { border-color:var(--vm); background:var(--vmc); color:var(--vm); }
+.pes { display:flex; flex-direction:column; gap:6px; margin:0 0 14px; }
+.ps { display:flex; justify-content:space-between; align-items:center; gap:10px; text-align:left; border:1px solid var(--ln); background:#fff; border-radius:12px; padding:11px 14px; font-size:15px; color:var(--tx); }
+.ps span { color:var(--cz); font-size:13px; white-space:nowrap; } .ps.on { border-color:var(--vd); background:var(--vdc); } .ps.on b { color:var(--vd); }
 .bt { display:block; width:100%; background:var(--vm); color:#fff; font-size:17px; font-weight:600; padding:15px; border-radius:14px; }
 .bt:active { background:var(--vme); }
 .bt.sec { background:var(--cf); color:var(--tx); }
@@ -527,7 +534,7 @@ function mostrarHist() {
       (x.vendedor ? '<div class="rl">Vendedor · ' + esc(primeiro(x.vendedor)) + '</div>' : '') +
       '<div class="rl">Pedido feito ' + dbr(x.pedido_em) + (hora(x.pedido_em) ? ' às ' + hora(x.pedido_em) : '') + '</div>' +
       htmlItensHist(x.itens) +
-      '<div class="rpag">✓ Entregue ' + dbr(x.entregue_em) + ' às ' + hora(x.entregue_em) + (x.retirou ? ' para <b>' + esc(x.retirou) + '</b>' : '') +
+      '<div class="rpag">✓ Entregue ' + dbr(x.entregue_em) + ' às ' + hora(x.entregue_em) + (x.retirou ? ' para <b>' + esc(x.retirou) + '</b>' + (x.titular === true ? ' (titular)' : x.tel ? ' · ' + esc(x.tel) : '') : '') +
       (x.por ? ' · por ' + esc(primeiro(x.por)) : '') + '</div></div>'; }).join('') : '<div class="vazio">Nenhuma retira entregue' + (H.texto ? ' com essa pesquisa.' : ' neste dia.') + '</div>';
   else h = nt ? r.tintas.map(function (x) {
     return '<div class="cartao rcab"><span class="tipoexp" style="background:var(--rx)">' + esc(x.quadro || '') + '</span>' +
@@ -914,7 +921,7 @@ function telaPendente(n) {
 }
 function abrirRetira(n) {
   var x = (R.lista || []).filter(function (y) { return y.numero === n; })[0]; if (!x) return;
-  if (!R.ped || R.ped.numero !== n) { R.ped = x; R.fotos = { pedido: [], pessoa: [] }; R.nome = ''; R.ok = {}; R.conf = false; }
+  if (!R.ped || R.ped.numero !== n) { R.ped = x; R.fotos = { pedido: [], pessoa: [] }; R.nome = ''; R.tel = ''; R.titular = null; R.ok = {}; R.conf = false; }
   telaRetira();
 }
 function telaRetira() {
@@ -952,8 +959,18 @@ function telaRetira() {
         '<div class="cd">Cód. ' + esc(i.c) + '</div></div><div class="qt">' + esc(i.q) + ' <span class="un">' + esc(i.u) + '</span></div></div>'; }).join('') +
     '<button class="bconf' + (conf ? ' on' : '') + '" onclick="marcarConferido()">' + (conf ? '✓ Pedido conferido' : 'Marcar conferido') + '</button></div>' +
     bloco('pedido', 'Foto do pedido assinado', fp) +
-    '<label class="lbl">Nome de quem recebeu a mercadoria</label>' +
-    '<input id="rn" class="campo" autocomplete="off" value="' + esc(R.nome) + '" oninput="R.nome=this.value;marcarRetira()">' +
+    // Luiz 09/12: igual ao app do Caixa - titular ou outra pessoa (nome + telefone) e quem ja retirou para o cliente
+    '<div class="rot">Quem retirou</div><div class="opc">' +
+    '<button class="op' + (R.titular === true ? ' on' : '') + '" onclick="titularR(true)">O titular</button>' +
+    '<button class="op' + (R.titular === false ? ' on' : '') + '" onclick="titularR(false)">Outra pessoa</button></div>' +
+    (pessoasR(x).length ? '<div class="lbl" style="margin:-4px 2px 6px">Já retiraram para este cliente · toque para preencher</div><div class="pes">' +
+      pessoasR(x).map(function (p, k) { var on = R.nome === p.nome && R.titular === !!p.titular;
+        return '<button class="ps' + (on ? ' on' : '') + '" onclick="usarPessoaR(' + k + ')"><b>' + esc(p.nome) + '</b><span>' +
+          (p.titular ? 'titular' : esc(p.tel || 'sem telefone')) + '</span></button>'; }).join('') + '</div>' : '') +
+    '<label class="lbl">Nome e sobrenome de quem retirou</label>' +
+    '<input id="rn" class="campo" autocomplete="off" autocapitalize="words" value="' + esc(R.nome) + '" oninput="R.nome=this.value;marcarRetira()">' +
+    (R.titular === false ? '<label class="lbl">Telefone de quem retirou (com DDD)</label>' +
+      '<input id="rtel" class="campo" type="tel" inputmode="tel" autocomplete="off" placeholder="(35) 99999-9999" value="' + esc(R.tel || '') + '" oninput="this.value=foneR(this.value);R.tel=this.value;marcarRetira()">' : '') +
     '<div class="msg" id="m"></div></div>' +
     '<div class="barra"><div class="in"><button class="bt vd" id="bg" onclick="gravarRetira()">Entregar</button></div></div>';
   marcarRetira();
@@ -984,8 +1001,31 @@ function faltaRetira() {
   if (!R.conf) return 'Marque o pedido como conferido';
   if (todas.some(function (f) { return !f.url; })) return 'Espere as fotos terminarem de enviar.';
   if (!fp.length) return 'Tire a foto do pedido assinado.';
-  if (String(R.nome || '').trim().length < 3) return 'Escreva o nome de quem recebeu.';
+  if (R.titular === null || R.titular === undefined) return 'Escolha quem retirou';
+  if (String(R.nome || '').trim().split(/\s+/).filter(function (p) { return p.length > 1; }).length < 2) return 'Digite nome e sobrenome';
+  if (R.titular === false && String(R.tel || '').replace(/\D/g, '').length < 10) return 'Digite o telefone com DDD';
   return '';
+}
+// quem ja retirou para o cliente: vem da Logistica (mesma lista do app do Caixa) + o que este celular gravou agora
+function pessoasR(x) {
+  var loc = (lerJ('exp_pes', {})[x.cc || x.cliente] || []), vis = {}, out = [];
+  loc.concat(x.pes || []).forEach(function (p) { var k = String(p.nome).toUpperCase(); if (p.nome && !vis[k]) { vis[k] = 1; out.push(p); } });
+  return out.slice(0, 8);
+}
+function redesenhaR() { if (S.tela === 'retira') { var y = window.scrollY; telaRetira(); window.scrollTo(0, y); } }
+function usarPessoaR(k) { var p = pessoasR(R.ped)[k]; if (!p) return; R.titular = !!p.titular; R.nome = p.nome; R.tel = p.titular ? '' : (p.tel || ''); redesenhaR(); }
+function titularR(v) { R.titular = v; redesenhaR(); var i = $('rn'); if (i && !i.value) i.focus(); }
+function foneR(v) {
+  var d = String(v).replace(/\D/g, '').slice(0, 11);
+  if (d.length <= 2) return d.length ? '(' + d : '';
+  if (d.length <= 6) return '(' + d.slice(0, 2) + ') ' + d.slice(2);
+  if (d.length <= 10) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
+  return '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7);
+}
+function guardarPessoaR(x, nome, tel, tit) {
+  var d = lerJ('exp_pes', {}), k = x.cc || x.cliente;
+  d[k] = [{ nome: nome, tel: tel, titular: tit }].concat((d[k] || []).filter(function (p) { return String(p.nome).toUpperCase() !== nome.toUpperCase(); })).slice(0, 8);
+  try { localStorage.setItem('exp_pes', JSON.stringify(d)); } catch (e) {}
 }
 function marcarRetira() { var b = $('bg'); if (!b) return; var f = faltaRetira(); b.textContent = f || 'Entregar a retira'; b.disabled = !!f; }
 function tirarFotoR(tipo, k) { if (!confirm('Tirar esta foto?')) return; R.fotos[tipo].splice(k, 1); var y = window.scrollY; telaRetira(); window.scrollTo(0, y); }
@@ -1012,20 +1052,20 @@ function enviarFotoR(arq, tipo) {
 }
 function gravarRetira() {
   var f = faltaRetira(); if (f) { toast(f); return; }
-  var x = R.ped, nome = R.nome.trim();
-  if (!confirm('Entregar a retira ' + x.numero + ' (' + x.cliente + ')? Quem recebeu: ' + nome)) return;
+  var x = R.ped, nome = R.nome.trim().replace(/\s+/g, ' '), tit = R.titular === true, tel = tit ? '' : String(R.tel || '');
+  if (!confirm('Entregar a retira ' + x.numero + ' (' + x.cliente + ')? Quem retirou: ' + nome + (tit ? ' (titular)' : ' · ' + tel))) return;
   $('bg').disabled = true; $('bg').textContent = 'Gravando…';
   var fotos = R.fotos.pedido.map(function (f) { return { url: f.url, id: f.id, o_que: 'pedido assinado' }; });
   // Luiz, 06/12: so a foto do pedido (sem foto de quem recebe). A nuvem pede 2 fotos: com 1 so, vai repetida.
   if (fotos.length === 1) fotos.push({ url: fotos[0].url, id: fotos[0].id, o_que: 'pedido assinado', repetida: true });
-  var dados = { tipo: 'retira', pedido: x.numero, cliente: { nome: x.cliente }, recebedor: nome, fotos: fotos,
+  var dados = { tipo: 'retira', pedido: x.numero, cliente: { nome: x.cliente }, recebedor: nome, titular: tit, telefone: tel, fotos: fotos,
     itens: x.itens.map(function (i, k) { var o = (R.ok || {})[k]; return { cod: i.c, nome: i.n, qtd: i.q, un: i.u, conferido: !!o, bipado: o && o !== 1 ? String(o) : '' }; }).concat(x.itens.length ? [] : [{ cod: '-', nome: '-', qtd: 0, un: '' }]),
     em: new Date().toISOString() };
   post({ acao: 'trc_gravar', t: S.t, dados: dados }).then(function (res) {
     if (sessaoCaiu(res)) return;
     if (!res.ok) throw new Error('Não gravou. Tente de novo.');
     S.hist.unshift({ em: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString(), tipo: 'retira', cliente: x.cliente, pedido: x.numero, resumo: 'recebeu: ' + nome });
-    salvar(); okSom();
+    salvar(); okSom(); guardarPessoaR(x, nome, tel, tit);
     R.lista = (R.lista || []).filter(function (y) { return y.numero !== x.numero; }); R.ped = null; guardarRetiras();
     $('app').innerHTML = topo(true) + '<div class="wrap"><div class="feito"><div class="ok">✓</div><h1>Retira entregue</h1>' +
       '<p class="sub">Pedido ' + esc(x.numero) + ' recebido por <b>' + esc(nome) + '</b>. A Logística conclui a retira e guarda as fotos em 1 ou 2 minutos.</p></div>' +
@@ -1189,7 +1229,7 @@ document.addEventListener('click', somLiberar, { once: true });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 09/12: "atualizei o aplicativo e nao entrou o quadro de tintas nem o historico" - o celular guardava a pagina
 // antiga. Agora, ao abrir e ao voltar para o app, confere na internet se tem versao nova e recarrega sozinho.
-var VERSAO_PAGINA = '2026-12-09b';
+var VERSAO_PAGINA = '2026-12-09c';
 function conferirVersao() {
   if (S.tela && ['inicio', 'tintas', 'hist', 'retiras'].indexOf(S.tela) < 0) return;   // nao recarrega no meio de uma troca/retira
   fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
