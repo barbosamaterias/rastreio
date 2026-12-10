@@ -118,7 +118,10 @@ function get(q) {
     if (q.api === 'cx_sal') return Promise.resolve({ ok: true, nome: q.nome, tipo: 'p', sal: '00' });
     if (q.api === 'cx_lista') return Promise.resolve({ ok: true, lista: FICT, em: new Date().toISOString(), feitos: S.feitos });
   }
-  return fetch(API + '?' + new URLSearchParams(q).toString()).then(function (r) { return r.json(); });
+  // 10/12: sem resposta em 30 s = erro (a lista nao fica presa esperando)
+  var ac = window.AbortController ? new AbortController() : null, tm = ac ? setTimeout(function () { ac.abort(); }, 30000) : 0;
+  return fetch(API + '?' + new URLSearchParams(q).toString(), { signal: ac ? ac.signal : undefined })
+    .then(function (r) { clearTimeout(tm); return r.json(); }, function (e) { clearTimeout(tm); throw e; });
 }
 function post(o) {
   if (TESTE) {
@@ -208,9 +211,15 @@ function desenharLista() {
   var ag = ls.filter(function (p) { return !feitos[p.n]; }), ok = ls.filter(function (p) { return feitos[p.n]; });
   var mostra = S.aba === 'ok' ? ok : ag, vivo = Date.now() - S.ultOk < 20000;
   var at = S.em ? 'atualizado às ' + esc(String(S.em).slice(11, 16)) : '';
+  // Luiz, 10/12: a Logistica manda a lista pelo menos a cada 1 min; mais de 3 min sem mandar = servidor da loja parado
+  // (antes aparecia "Ao vivo" com a lista parada). Ai a caixa pode registrar pelo NUMERO do pedido.
+  var emD = S.em ? new Date(String(S.em).replace(' ', 'T')) : null, parada = vivo && emD && !isNaN(emD) && Date.now() - emD.getTime() > 180000;
+  var dig = b.replace(/\D/g, ''), manual = (parada || !vivo) && dig.length >= 5 && dig === b.replace(/\s/g, '') && !S.lista.some(function (p) { return p.n === dig; });
   el.innerHTML = '<div class="abas"><button class="aba' + (S.aba === 'ag' ? ' on' : '') + '" onclick="S.aba=\'ag\';desenharLista()">Aguardando (' + ag.length + ')</button>' +
     '<button class="aba vd' + (S.aba === 'ok' ? ' on' : '') + '" onclick="S.aba=\'ok\';desenharLista()">Registrados (' + ok.length + ')</button></div>' +
-    '<div class="estado"><span class="' + (vivo ? 'vivo' : 'parado') + '">' + (vivo ? 'Ao vivo' : 'Sem conexão · tentando de novo') + '</span><span>' + at + '</span></div>' +
+    '<div class="estado"><span class="' + (vivo && !parada ? 'vivo' : 'parado') + '">' + (!vivo ? 'Sem conexão · tentando de novo' : parada ? 'Lista parada (servidor da loja)' : 'Ao vivo') + '</span><span>' + at + '</span></div>' +
+    ((parada || !vivo) ? '<div class="reg" style="background:#FDECEC;color:#B42318">A lista pode estar desatualizada. Pedido que não aparece: digite o <b>número do pedido</b> na busca e registre por ele.</div>' : '') +
+    (manual ? '<button class="bt" style="margin:10px 0" onclick="abrirManual(\'' + dig + '\')">Registrar o pedido ' + dig + ' pelo número</button>' : '') +
     '<div class="cartao" style="padding:4px 14px">' + (mostra.length ? mostra.map(function (p) {
       var f = feitos[p.n], nv = !f && Date.now() - (S.vistos[p.n] || 0) < 120000;
       return '<div class="ped' + (f ? ' ok' : '') + '" onclick="abrir(\'' + esc(p.n) + '\')"><div class="num">' + esc(p.n) + '</div><div class="f">' +
@@ -221,6 +230,13 @@ function desenharLista() {
 }
 
 // ------------------------------------------------------------------ pedido: foto da nota assinada + quem retirou
+// Luiz, 10/12: servidor da loja parado e o pedido nao esta na lista -> registra pelo numero (a Logistica busca o resto
+// no UniPlus quando voltar)
+function abrirManual(n) {
+  if (!S.lista.some(function (x) { return x.n === n; }))
+    S.lista.push({ n: n, cli: 'Pedido ' + n + ' (fora da lista)', v: 0, vend: '—', h: '—', cond: 'a logística confere quando voltar', itens: [], manual: true });
+  abrir(n);
+}
 function abrir(n) {
   var p = S.lista.filter(function (x) { return x.n === n; })[0]; if (!p) return;
   parar(); S.tela = 'pedido'; S.ped = p;
@@ -231,8 +247,9 @@ function telaPedido() {
   var p = S.ped, R = S.R, f = (S.feitos || {})[p.n], its = p.itens || [], vis = R.todos ? its : its.slice(0, 4);
   var h = topo(true, 'telaLista()') + '<div class="wrap">' +
     '<div class="cartao cab"><div class="n">Pedido ' + esc(p.n) + '</div><div class="cl">' + esc(p.cli) + '</div>' +
+    (p.manual ? '<div class="l">Fora da lista: a logística confere no UniPlus quando o servidor voltar</div>' :
     '<div class="l">' + br(p.v) + ' · ' + esc(p.cond || 'a prazo') + '</div>' +
-    '<div class="l">Vendedor · ' + esc(p.vend) + ' · tirado às ' + esc(p.h) + '</div>' +
+    '<div class="l">Vendedor · ' + esc(p.vend) + ' · tirado às ' + esc(p.h) + '</div>') +
     (p.canc ? '<div class="l" style="color:var(--vm);font-weight:700">Cancelado no UniPlus</div>' : '') + '</div>' +
     (f ? '<div class="reg">Já registrado às ' + esc(hm(f.em)) + ' por ' + esc(cap(f.caixa)) + ': retirou <b>' + esc(f.nome) + '</b>' + (f.tel ? ' · ' + esc(f.tel) : ' (titular)') + '. Gravar de novo substitui.</div>' : '') +
     '<div class="cartao">' + vis.map(function (i) { return '<div class="it"><div class="q">' + esc(i.q) + ' <span>' + esc(i.u) + '</span></div><div>' + esc(i.n) + '</div></div>'; }).join('') +
@@ -360,7 +377,7 @@ function gravarAgora(tent) {
   R.depois = false;
   if ($('bg')) { $('bg').disabled = true; $('bg').textContent = tent > 1 ? 'Gravando… (tentando de novo)' : 'Gravando…'; }
   var dados = { pedido: p.n, cliente: p.cli, nome: nome, titular: R.titular, telefone: R.titular ? '' : R.tel,
-    fotos: R.fotos.map(function (x) { return { url: x.url, id: x.id }; }), em: new Date().toISOString() };
+    fotos: R.fotos.map(function (x) { return { url: x.url, id: x.id }; }), em: new Date().toISOString(), manual: !!p.manual };
   post({ acao: 'cx_gravar', t: S.t, dados: dados }).then(function (r) {
     if (sessaoCaiu(r)) return;
     if (!r.ok) { var e = new Error(r.erro === 'telefone' ? 'Falta o telefone.' : r.erro === 'foto' ? 'Falta a foto.' : 'Não gravou. Tente de novo.'); e.resp = 1; throw e; }
@@ -394,6 +411,18 @@ function okSom() { bipe([[1200, 0, 0.12]]); try { if (navigator.vibrate) navigat
 function erroSom() { bipe([[220, 0, 0.25], [180, 0.3, 0.35]]); try { if (navigator.vibrate) navigator.vibrate([400, 120, 400]); } catch (e) {} }
 document.addEventListener('click', somLiberar, { once: true });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+// Luiz, 10/12: celular com o app aberto o dia todo ficava na versao antiga - confere se tem versao nova ao voltar
+// para o app e a cada 5 min (so na lista, nunca no meio de um registro)
+var VERSAO_PAGINA = '2026-12-10c';
+function conferirVersao() {
+  if (TESTE || (S.tela && S.tela !== 'lista' && S.tela !== 'entrar')) return;
+  fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+    var m = /VERSAO_PAGINA = '([^']+)'/.exec(t);
+    if (m && m[1] !== VERSAO_PAGINA) location.replace(location.pathname + '?v=' + m[1]);
+  }).catch(function () {});
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) conferirVersao(); });
+setInterval(conferirVersao, 300000);
 if (TESTE && !S.t) { S.t = 'teste'; S.nome = 'JAQUELINE'; }
 S.t ? telaLista() : telaEntrar();
 </script>
