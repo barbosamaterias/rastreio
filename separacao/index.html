@@ -86,6 +86,7 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 .fundo { position:fixed; inset:0; background:rgba(15,20,25,.45); display:flex; align-items:flex-end; justify-content:center; z-index:9; }
 .jan { background:#fff; width:100%; max-width:640px; border-radius:20px 20px 0 0; padding:20px 18px calc(18px + env(safe-area-inset-bottom)); max-height:92vh; overflow:auto; }
 .jan h2 { margin:0 0 4px; font-size:19px; }
+.aviso-lista { margin:12px 0 0; padding:10px 12px; border-radius:12px; background:#FDECEC; color:#B42318; font-size:14px; font-weight:600; line-height:1.35; }
 .toast { position:fixed; left:50%; bottom:calc(110px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#1F2328; color:#fff;
          padding:11px 16px; border-radius:12px; font-size:14px; z-index:10; max-width:90%; text-align:center; }
 .carreg { text-align:center; color:var(--cz); padding:30px; }
@@ -142,7 +143,7 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIMMUMgVPXfPpQd_RYVJ8ig-BKM8I3RWjIa5lWVI/exec';
 var LOGO = 'logo.png';
 var S = { romAtual: localStorage.getItem('sep_rom') || '', t: localStorage.getItem('sep_t') || '', nome: localStorage.getItem('sep_nome') || '', local: localStorage.getItem('sep_local') || '',
-          dados: null, sel: lerJ('sep_sel', {}), ok: lerJ('sep_ok', {}), feito: lerJ('sep_feito', {}), tela: 'inicio',
+          dados: lerJ('sep_dados', null), ultOk: 0, falhou: false, sel: lerJ('sep_sel', {}), ok: lerJ('sep_ok', {}), feito: lerJ('sep_feito', {}), tela: 'inicio',
           vistos: lerJ('sep_vistos', {}), fotos: lerJ('sep_fotos', {}), timer: null,
           cientes: lerJ('sep_cientes', {}), cancs: [] };
 function lerJ(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
@@ -168,11 +169,17 @@ var FICT = { ok: true, nome: 'GABRIEL GERTS', local: 'Chácara Poços', locais: 
   ] };
 function get(q) {
   if (TESTE) return Promise.resolve(q.api === 'sep_nomes' ? { ok: true, nomes: ['GABRIEL GERTS'] } : q.api === 'sep_sal' ? { ok: true, sal: '00' } : JSON.parse(JSON.stringify(FICT)));
-  return fetch(API + '?' + new URLSearchParams(q).toString()).then(function (r) { return r.json(); });
+  return fetchT(API + '?' + new URLSearchParams(q).toString(), {}, 30000);
 }
 function post(o) {
   if (TESTE) return Promise.resolve(o.acao === 'sep_login' ? { ok: true, t: 'teste', nome: 'GABRIEL GERTS', local: 'Chácara Poços' } : { ok: true });
-  return fetch(API, { method: 'POST', body: JSON.stringify(o) }).then(function (r) { return r.json(); });
+  return fetchT(API, { method: 'POST', body: JSON.stringify(o) }, 45000);
+}
+// 10/12: internet travada nao deixa a tela presa - sem resposta no tempo = erro (e tenta de novo)
+function fetchT(url, op, ms) {
+  var ac = window.AbortController ? new AbortController() : null, tm = ac ? setTimeout(function () { ac.abort(); }, ms) : 0;
+  if (ac) op.signal = ac.signal;
+  return fetch(url, op).then(function (r) { clearTimeout(tm); return r.json(); }, function (e) { clearTimeout(tm); throw e; });
 }
 function topo(botoes) {
   return '<div class="topo">' + (botoes ? '<button class="rec" onclick="atualizar(true)">Atualizar</button><button class="sair" onclick="sair()">Sair</button>' : '') +
@@ -225,7 +232,7 @@ function entrar() {
 }
 function sair() {
   if (!confirm('Sair do app?')) return;
-  ['sep_t'].forEach(function (k) { localStorage.removeItem(k); });
+  ['sep_t', 'sep_dados'].forEach(function (k) { localStorage.removeItem(k); }); S.dados = null;
   S.t = ''; telaEntrar();
 }
 
@@ -265,6 +272,9 @@ function atualizar(mostrar) {
     Object.keys(S.sel).forEach(function (n) { if (!existe[n]) delete S.sel[n]; });
     if (novos.length && S.jaCarregou) { tocar(); toast('A logística mandou ' + novos.length + ' pedido(s) para separar'); }
     S.jaCarregou = true;
+    // Luiz, 10/12: a lista fica guardada no celular - abre na hora e continua aparecendo sem internet
+    S.ultOk = Date.now(); S.falhou = false;
+    try { localStorage.setItem('sep_dados', JSON.stringify(d)); } catch (e) {}
     salvar();
     // digitando na busca: nao redesenha a tela (o teclado nao fecha); so atualiza o resultado
     if (S.tela === 'inicio' && document.activeElement && document.activeElement.id === 'busca') buscar(S.busca || '');
@@ -275,7 +285,19 @@ function atualizar(mostrar) {
       if (liberou.length) { tocar(); toast('Pedido ' + liberou.join(', ') + ' LIBERADO para separar'); }
     }
     if (!S.timer) S.timer = setInterval(function () { atualizar(false); }, 20000);
-  }).catch(function () { if (mostrar) toast('Sem internet. Tente de novo.'); });
+  }).catch(function () {
+    if (mostrar) toast('Sem internet. Mostrando a lista salva no celular.');
+    if (!S.falhou) { S.falhou = true; if (S.tela === 'inicio' && S.dados && !(document.activeElement && document.activeElement.id === 'busca')) telaInicio(); }
+    if (!S.timer) S.timer = setInterval(function () { atualizar(false); }, 20000);
+  });
+}
+// Luiz, 10/12: avisa quando a lista pode estar velha (sem internet no celular ou a logistica parada)
+function avisoLista() {
+  var d = S.dados || {}, em = d.em ? new Date(d.em) : null, hm = function (x) { return ('0' + x.getHours()).slice(-2) + ':' + ('0' + x.getMinutes()).slice(-2); };
+  if (S.falhou) return '<div class="aviso-lista">Sem conexão · mostrando a lista salva' + (em && !isNaN(em) ? ' (de ' + hm(em) + ')' : '') + '. Tentando de novo…</div>';
+  if (em && !isNaN(em) && Date.now() - em.getTime() > 8 * 60000)
+    return '<div class="aviso-lista">A logística não atualiza a lista desde ' + hm(em) + '. Pedido novo pode não aparecer: confira com a logística.</div>';
+  return '';
 }
 function normNome(s) { return String(s || '').toUpperCase().replace(/\s+/g, ' ').trim(); }
 function paraDe(p, k) { return normNome(((p.rom || {})[k] || {}).para); }
@@ -354,7 +376,7 @@ function telaInicio() {
   // Luiz, 03/12 noite: data ao lado do "Ola" (sem o quadro "Voce separa")
   var hj = hojeTxt().split(', ');
   var h = topo(true) + '<div class="wrap"><div class="ola"><div><h1>Olá, ' + esc(primeiro(S.nome)) + '</h1><p class="sub">Bora pra separação!</p></div>' +
-    '<div class="dt">' + esc(hj[0]) + (hj[1] ? '<br>' + esc(hj[1]) : '') + '</div></div>';
+    '<div class="dt">' + esc(hj[0]) + (hj[1] ? '<br>' + esc(hj[1]) : '') + '</div></div>' + avisoLista();
   // Luiz, 03/12 noite: busca em cima - numero do pedido ou nome do cliente
   h += '<input id="busca" class="campo" type="search" autocomplete="off" placeholder="🔎 Buscar pedido ou cliente" ' +
     'style="margin:14px 0 0" oninput="buscar(this.value)" value="' + esc(S.busca || '') + '"><div id="resBusca"></div><div id="corpoIni">';
@@ -765,7 +787,13 @@ function gravar() {
   // romaneio de outro local (Chacara para o Gabriel) grava com o local dele; '' = o local do usuario
   var grupos = {};
   ns.forEach(function (n) { var p = pedidoNum(n), k = p ? chaveOutro(p, S.dados.locais) : ''; (grupos[k] = grupos[k] || []).push(n); });
-  Promise.all(Object.keys(grupos).map(function (k) { return post({ acao: 'sep_feito', t: S.t, pedidos: grupos[k], local: k }); })).then(function (rs) {
+  // Luiz, 10/12: internet falhou -> tenta de novo sozinho (3 vezes) antes de pedir para gravar de novo
+  function enviar(tent) {
+    return Promise.all(Object.keys(grupos).map(function (k) { return post({ acao: 'sep_feito', t: S.t, pedidos: grupos[k], local: k }); }))
+      .catch(function (e) { if (tent >= 3) throw e; toast('A internet falhou: tentando de novo…');
+        return new Promise(function (ok) { setTimeout(ok, tent * 3000); }).then(function () { return enviar(tent + 1); }); });
+  }
+  enviar(1).then(function (rs) {
     var r = rs.filter(function (x) { return !x.ok; })[0] || rs[0];
     if (!r.ok) { if (r.erro === 'sessao') { telaEntrar(); return; } throw new Error(); }
     // Luiz, 03/12: o romaneio PREENCHIDO (o que conferiu, o que bipou) vai para a Logistica imprimir
@@ -885,7 +913,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 10/12: o celular que deixa o app aberto ficava com a versao antiga. Ao abrir, ao voltar para o app e a cada
 // 5 min confere na internet se tem versao nova e recarrega sozinho (nunca no meio de uma separacao).
-var VERSAO_PAGINA = '2026-12-10b';
+var VERSAO_PAGINA = '2026-12-10c';
 function conferirVersao() {
   if (TESTE || (S.tela && ['inicio', 'roms', 'lista'].indexOf(S.tela) < 0)) return;
   if (document.getElementById('cancov')) return;           // aviso de cancelado aberto: espera o Ciente
@@ -897,6 +925,7 @@ function conferirVersao() {
 document.addEventListener('visibilitychange', function () { if (!document.hidden) conferirVersao(); });
 setTimeout(conferirVersao, 1500);
 setInterval(conferirVersao, 300000);
+if (S.t && S.dados) { try { telaInicio(); } catch (e) { S.dados = null; } }   // 10/12: abre na hora com a lista salva
 S.t ? atualizar(true) : telaEntrar();
 </script>
 </body>
