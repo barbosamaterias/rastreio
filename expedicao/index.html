@@ -305,6 +305,7 @@ function telaInicio() {
   var h = topo(true) + '<div class="wrap"><h1>Olá, ' + esc(primeiro(S.nome).split(' ')[0]) + '</h1><p class="sub" style="margin-bottom:20px">Bora trabalhar</p>';
   // Luiz 07/12: sem o botao "Continuar a troca" - troca nao finalizada fica para tras
   if (S.cur) { S.cur = null; salvar(); }
+  if (Date.now() - (PAC.em || 0) > 280000) setTimeout(sincPacote, 500);   // 10/12: pedidos guardados no celular
   if (!soRet) h += '<div class="grande" onclick="novaTroca()"><div class="gt">Iniciar uma nova troca ou devolução</div><div class="gs">Buscar o cliente e ver o que ele comprou</div><div class="seta">›</div></div>';
   h += '<div class="grande" style="background:var(--az)" onclick="telaRetiras()"><div class="gt">Entregar uma retira</div><div class="gs">Foto do pedido assinado e nome de quem recebeu</div><div class="seta">›</div></div>';
   // Luiz 09/12: tintas da maquina (pedidos liberados) - fazer e dar o OK
@@ -570,13 +571,135 @@ function telaBusca() {
   $('b').addEventListener('keydown', function (e) { if (e.key === 'Enter') buscar(); });
   setTimeout(function () { try { $('b').focus(); } catch (e) {} }, 200);
 }
+// ------------------------------------------------------------------ PEDIDOS GUARDADOS NO CELULAR (Luiz, 10/12)
+// "ja deixar baixados ... numa nuvem do celular ... so verificar se nao teve alguma atualizacao". O celular baixa os
+// pedidos dos ultimos 10 dias (1a vez tudo, depois so o que mudou, de 5 em 5 min). A busca abre NA HORA com o que esta
+// guardado e a consulta ao UniPlus continua por tras so para conferir (se mudou algo, atualiza; se a logistica nao
+// responder, segue com o guardado).
+var PAC_VAZIO = { v: 0, peds: {}, cli: {}, prod: {}, prazo: 7, em: 0 };
+var PAC = lerJ('exp_pac', null) || JSON.parse(JSON.stringify(PAC_VAZIO)), PACX = { rodando: false };
+function semAc(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); }
+function pedirFila(tipo, busca, limite) {
+  return new Promise(function (ok, ruim) {
+    var inicio = Date.now();
+    post({ acao: 'trc_buscar', t: S.t, tipo: tipo, busca: busca }).then(function (r) {
+      if (!r.ok) return ruim(new Error(r.erro || 'fila'));
+      (function esperar() {
+        get({ api: 'trc_resposta', t: S.t, id: r.id }).then(function (d) {
+          if (d.pronto) return ok(d.resposta || {});
+          if (!d.ok) return ruim(new Error(d.erro || 'erro'));
+          if (Date.now() - inicio > (limite || 90000)) return ruim(new Error('tempo'));
+          setTimeout(esperar, 1500);
+        }).catch(function () { if (Date.now() - inicio > (limite || 90000)) return ruim(new Error('tempo')); setTimeout(esperar, 4000); });
+      })();
+    }).catch(ruim);
+  });
+}
+function sincPacote() {
+  if (TESTE || !S.t || PACX.rodando || document.hidden) return;
+  PACX.rodando = true;
+  var desde = PAC.v || 0, novo, primeiro_pac, tentativas = 0;
+  function recomecar() { novo = { peds: {}, cli: {}, prod: {} }; primeiro_pac = null; pagina(0); }
+  function pagina(k) {
+    pedirFila('compras', '__pacote__|' + desde + '|' + k).then(function (r) {
+      if (r.erro || !r.pac) throw new Error('pacote');
+      if (k === 0) primeiro_pac = r.pac;
+      else if (r.pac !== primeiro_pac) { if (++tentativas > 3) throw new Error('mudando'); return recomecar(); }   // mudou no meio: de novo
+      ['peds', 'cli', 'prod'].forEach(function (t) { Object.assign(novo[t], r[t] || {}); });
+      if (k + 1 < r.tot) return pagina(k + 1);
+      ['peds', 'cli', 'prod'].forEach(function (t) { Object.assign(PAC[t], novo[t]); });
+      [['peds', r.nums], ['cli', r.clis], ['prod', r.prods]].forEach(function (x) {   // o que saiu dos 10 dias
+        if (!x[1]) return;
+        var fica = {}; x[1].forEach(function (n) { fica[n] = 1; });
+        Object.keys(PAC[x[0]]).forEach(function (n) { if (!fica[n]) delete PAC[x[0]][n]; });
+      });
+      PAC.v = r.pac; PAC.prazo = r.prazo || PAC.prazo; PAC.em = Date.now();
+      try { localStorage.setItem('exp_pac', JSON.stringify(PAC)); } catch (e) {}
+      PACX.rodando = false;
+    }).catch(function () { PACX.rodando = false; });
+  }
+  recomecar();
+}
+setInterval(function () { if (Date.now() - (PAC.em || 0) > 280000) sincPacote(); }, 30000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - (PAC.em || 0) > 280000) sincPacote(); });
+function pedLocal(n) {
+  var p = PAC.peds[n]; if (!p) return null;
+  var h = new Date(); h = new Date(h.getFullYear(), h.getMonth(), h.getDate());
+  var base = String(p.e || p.d).slice(0, 10), dias = Math.round((h - new Date(base + 'T00:00:00')) / 86400000);
+  var prazo = PAC.prazo || 7, canc = ['1', '4'].indexOf(String(p.s)) < 0;
+  return { numero: n, data: p.d, valor: p.v, status: p.s, cancelado: canc, entregue_em: p.e || '', base_prazo: base, dias: dias,
+    dentro: dias <= prazo && !canc && !p.enc, encomenda: !!p.enc, prazo: prazo, endereco: '', vendedor: p.vd || '',
+    itens: (p.i || []).map(function (i) { var r = PAC.prod[i[0]] || {};
+      return { cod: i[0], nome: r.n || '', qtd: i[1], un: i[2], preco: i[3], ja_pedido: i[4] || 0, batida: !!r.bt, cortado: !!r.ct, b: r.b || [] }; }) };
+}
+function buscaLocal(busca) {
+  if (!PAC.v) return null;
+  var t = String(busca || '').trim(), dig = t.replace(/\D/g, ''), cli = '', prim = '';
+  if (!dig) return null;
+  if (/^cli:/i.test(t)) cli = dig;
+  else if (dig.length === 11 || dig.length === 14)
+    Object.keys(PAC.cli).some(function (c) { if (String(PAC.cli[c].doc || '').replace(/\D/g, '') === dig) { cli = c; return true; } return false; });
+  if (!cli && PAC.peds[dig]) { prim = dig; cli = PAC.peds[dig].c; }
+  if (!cli && PAC.cli[dig]) cli = dig;
+  if (!cli || !PAC.cli[cli]) return null;
+  var c = PAC.cli[cli], gen = /VENDA NO BALCAO|CONSUMIDOR/.test(semAc(c.n)), nums;
+  if (prim && gen) nums = [prim];       // balcao/consumidor: so o pedido buscado (o resto e de outras pessoas)
+  else {
+    nums = Object.keys(PAC.peds).filter(function (n) { return PAC.peds[n].c === cli; })
+      .sort(function (a, b) { return String(PAC.peds[b].d).localeCompare(String(PAC.peds[a].d)) || b.localeCompare(a); });
+    if (prim) nums = [prim].concat(nums.filter(function (n) { return n !== prim; }));
+  }
+  return { cliente: { cod: cli, nome: c.n, doc: c.doc || '' }, pedidos: nums.map(pedLocal), erro: '', prazo: PAC.prazo, consultado_em: '', local: true };
+}
+function clientesLocal(txt) {
+  if (!PAC.v) return [];
+  var ps = semAc(txt).split(/\s+/).filter(Boolean);
+  return Object.keys(PAC.cli).filter(function (c) { var n = semAc(PAC.cli[c].n); return ps.every(function (p) { return n.indexOf(p) >= 0; }); })
+    .slice(0, 40).map(function (c) { return { cod: c, nome: PAC.cli[c].n, doc: PAC.cli[c].doc || '' }; });
+}
+// abre na hora com o guardado e confere no UniPlus por tras
+function buscarCompras(busca) {
+  var loc = buscaLocal(busca);
+  if (!loc) { consultar('compras', busca, $('res'), chegouCompras); return; }
+  chegouCompras(loc); S.cur.chave = busca; salvar();
+  pedirFila('compras', busca, 120000).then(function (r) { atualizarComOnline(busca, r); }).catch(function () {
+    if (S.cur && S.cur.chave === busca && S.cur.res && S.cur.res.local) { S.cur.res.semConferir = true; salvar(); if (S.tela === 'compras') telaCompras(); }
+  });
+}
+function atualizarComOnline(busca, r) {
+  var c = S.cur; if (!c || c.chave !== busca || !c.res || !c.res.local || r.erro || !(r.pedidos || []).length) return;
+  var antes = c.pedido ? pedAtual() : null;
+  c.res = r; salvar();
+  if (!c.pedido) { if (S.tela === 'compras') { var y = window.scrollY; telaCompras(); window.scrollTo(0, y); } return; }
+  var p = pedAtual(), mot = p ? podePedido(p) : 'não achei mais esse pedido';
+  if (mot) {
+    erroSom(); alert('Atenção: conferi no UniPlus agora e o pedido ' + c.pedido + ' está: ' + mot + '.');
+    c.pedido = ''; c.qtd = {}; c.bip = {}; salvar(); telaCompras(); return;
+  }
+  if (antes && (p.itens.length !== antes.itens.length || p.itens.some(function (i, k) { return i.cod !== antes.itens[k].cod || i.qtd !== antes.itens[k].qtd || (i.ja_pedido || 0) !== (antes.itens[k].ja_pedido || 0); }))) {
+    c.qtd = {}; c.bip = {}; salvar(); toast('O pedido mudou no UniPlus: confira de novo os produtos.');
+    if (S.tela === 'itens' || S.tela === 'final') telaItens();
+  }
+}
 function buscar() {
   var b = $('b').value.trim(); if (!b) { $('m').textContent = 'Digite o pedido, CPF/CNPJ, código ou nome.'; return; }
   S.cur.busca = b; salvar();
   var porNome = /[a-zA-ZÀ-ú]/.test(b);
   if (porNome && b.replace(/\s/g, '').length < 3) { $('m').textContent = 'Digite pelo menos 3 letras do nome.'; return; }
   $('m').textContent = '';
-  consultar(porNome ? 'clientes' : 'compras', b, $('res'), function (r) { porNome ? mostrarClientes(r) : chegouCompras(r); });
+  if (!porNome) { buscarCompras(b); return; }
+  var lc = clientesLocal(b);
+  if (!lc.length) { consultar('clientes', b, $('res'), mostrarClientes); return; }
+  // nome: mostra na hora quem comprou nos ultimos 10 dias; o UniPlus (cadastro todo) completa a lista embaixo
+  mostrarClientes({ clientes: lc });
+  $('m').textContent = 'Clientes com compra nos últimos 10 dias. Procurando no cadastro todo…';
+  pedirFila('clientes', b, 120000).then(function (r) {
+    if (S.tela !== 'busca' || !S.cur || S.cur.busca !== b) return;
+    var tem = {}; lc.forEach(function (c) { tem[c.cod] = 1; });
+    var mais = (r.clientes || []).filter(function (c) { return !tem[c.cod]; });
+    $('m').textContent = '';
+    if (mais.length) mostrarClientes({ clientes: lc.concat(mais) });
+  }).catch(function () { if (S.tela === 'busca') $('m').textContent = ''; });
 }
 // manda a busca para a fila e espera a Logistica responder (normalmente 5 a 20 s)
 function consultar(tipo, busca, onde, pronto) {
@@ -611,7 +734,7 @@ function mostrarClientes(r) {
 function escolherCliente(k) {
   var c = S.clientes[k]; S.cur.busca = c.nome; salvar();
   $('b').value = c.nome;
-  consultar('compras', 'cli:' + c.cod, $('res'), chegouCompras);
+  buscarCompras('cli:' + c.cod);
 }
 function chegouCompras(r) {
   if (r.erro) { $('res').innerHTML = '<div class="vazio">' + esc(r.erro) + '</div>'; return; }
@@ -633,7 +756,8 @@ function telaCompras() {
   S.tela = 'compras'; S.cur.etapa = 'compras'; salvar(); window.scrollTo(0, 0);
   var r = S.cur.res, ps = r.pedidos || [], dentro = ps.filter(function (p) { return podePedido(p) === ''; });
   var h = topo(true, 'telaBusca()') + '<div class="wrap"><div class="clic"><b>' + esc(r.cliente.nome) + '</b><br>' + esc(r.cliente.doc || 'cód. ' + r.cliente.cod) +
-    ' · ' + ps.length + ' pedido(s) nos últimos 30 dias · ' + dentro.length + ' no prazo de ' + esc(r.prazo || S.cfg.prazo) + ' dias</div>';
+    ' · ' + ps.length + ' pedido(s) nos últimos ' + (r.local ? '10' : '30') + ' dias · ' + dentro.length + ' no prazo de ' + esc(r.prazo || S.cfg.prazo) + ' dias' +
+    (r.local ? '<br><span style="font-size:13px;color:var(--cinza,#6b7280)">' + (r.semConferir ? 'Salvo no celular (a logística não respondeu agora)' : 'Salvo no celular · conferindo no UniPlus…') + '</span>' : '') + '</div>';
   if (!ps.length) h += '<div class="vazio">Nenhuma compra nos últimos 30 dias.</div>';
   else h += '<div class="rot">Toque no pedido</div><div class="cartao">' + ps.map(function (p) {
     var mot = podePedido(p);
@@ -1272,7 +1396,7 @@ document.addEventListener('click', somLiberar, { once: true });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 09/12: "atualizei o aplicativo e nao entrou o quadro de tintas nem o historico" - o celular guardava a pagina
 // antiga. Agora, ao abrir e ao voltar para o app, confere na internet se tem versao nova e recarrega sozinho.
-var VERSAO_PAGINA = '2026-12-09d';
+var VERSAO_PAGINA = '2026-12-10p';
 function conferirVersao() {
   if (S.tela && ['inicio', 'tintas', 'hist', 'retiras'].indexOf(S.tela) < 0) return;   // nao recarrega no meio de uma troca/retira
   fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
