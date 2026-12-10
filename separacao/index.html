@@ -106,6 +106,13 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 .grande.dis.nl { border-color:#c9cdd4; background:#f2f3f5; } .grande.dis.nl .gt { color:#b42318; }
 .pdata { font-size:14px; color:#344054; margin-top:4px; }
 .pagl { font-size:14px; color:#1d4d2e; margin-top:4px; font-weight:600; } .pagl.nao { color:#b42318; }
+.canc { background:#b42318; color:#fff; border-radius:16px; padding:16px; margin:14px 0; }
+.canc h2 { margin:0 0 6px; font-size:20px; }
+.canc .cp { background:#fff; color:#222; border-radius:12px; padding:12px; margin-top:10px; font-size:15px; }
+.canc .cp b { color:#b42318; }
+.canc .cp ul { margin:6px 0 0; padding-left:18px; color:#444; font-size:14px; }
+.canc button { margin-top:10px; width:100%; border:0; border-radius:10px; padding:12px; font-size:16px; font-weight:700; background:#b42318; color:#fff; }
+#cancov { position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:60; overflow:auto; padding:16px; }
 .naolib { margin-top:10px; padding:10px 12px; border-radius:10px; background:#fde8e7; color:#b42318; font-weight:700; font-size:15px; }
 .naolib span { font-weight:500; font-size:14px; }
 .info { font-size:14px; color:var(--tx); background:#FFF8D6; border-radius:8px; padding:4px 8px; margin-top:5px; }
@@ -136,9 +143,10 @@ var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIM
 var LOGO = 'logo.png';
 var S = { romAtual: localStorage.getItem('sep_rom') || '', t: localStorage.getItem('sep_t') || '', nome: localStorage.getItem('sep_nome') || '', local: localStorage.getItem('sep_local') || '',
           dados: null, sel: lerJ('sep_sel', {}), ok: lerJ('sep_ok', {}), feito: lerJ('sep_feito', {}), tela: 'inicio',
-          vistos: lerJ('sep_vistos', {}), fotos: lerJ('sep_fotos', {}), timer: null };
+          vistos: lerJ('sep_vistos', {}), fotos: lerJ('sep_fotos', {}), timer: null,
+          cientes: lerJ('sep_cientes', {}), cancs: [] };
 function lerJ(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
-function salvar() { ['sel', 'ok', 'feito', 'vistos', 'fotos'].forEach(function (k) { localStorage.setItem('sep_' + k, JSON.stringify(S[k])); }); }
+function salvar() { ['sel', 'ok', 'feito', 'vistos', 'fotos', 'cientes'].forEach(function (k) { localStorage.setItem('sep_' + k, JSON.stringify(S[k])); }); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function $(id) { return document.getElementById(id); }
 function toast(t) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3500); }
@@ -154,7 +162,9 @@ var FICT = { ok: true, nome: 'GABRIEL GERTS', local: 'Chácara Poços', locais: 
     { numero: '900102', cliente: 'Ana Paula Ribeiro', tipo: 'Retira na expedição', quando: 'Sábado', obs: 'Cliente vem buscar só no sábado de manhã', endereco: '', vendedor: 'Maicon', prioridade: 'AGENDADO', em_carga: false, separados: [], mandado: {},
       itens: [{ c: '8810', n: 'PORCELANATO 80X80 CINZA', q: '25', u: 'M2', local: 'Chácara Poços' }, { c: '880', n: 'TIJOLO 8 FUROS', q: '500', u: 'UN', local: 'Material bruto' }] },
     { numero: '900103', cliente: 'Carlos Eduardo Lima', tipo: 'Entrega', quando: '05/12', endereco: 'Rua Prefeito Chagas, 210 · Centro', vendedor: 'Victor', prioridade: 'AGENDADO', em_carga: false, separados: [], mandado: { 'Chácara Poços': '2026-12-03 17:10' }, rom: { 'Chácara Poços': { id: '2026-12-03 17:10:44', por: 'ROGERIO' } },
-      itens: [{ c: '6650', n: 'REVESTIMENTO 30X60 BRANCO', q: '18', u: 'M2', local: 'Chácara Poços' }] }
+      itens: [{ c: '6650', n: 'REVESTIMENTO 30X60 BRANCO', q: '18', u: 'M2', local: 'Chácara Poços' }] },
+    { cancelado: true, cancelou_em: '2026-12-10 12:29:00', ja_separado: ['Chácara Poços'], numero: '900199', cliente: 'Cliente Cancelado (teste)', tipo: 'Entrega', vendedor: 'Claudio', prioridade: 'URGENTE', separados: [], mandado: {}, lib: false,
+      itens: [{ c: '7001', n: 'BACIA SANITARIA BRANCA (teste)', q: '1', u: 'UN', local: 'Chácara Poços' }] }
   ] };
 function get(q) {
   if (TESTE) return Promise.resolve(q.api === 'sep_nomes' ? { ok: true, nomes: ['GABRIEL GERTS'] } : q.api === 'sep_sal' ? { ok: true, sal: '00' } : JSON.parse(JSON.stringify(FICT)));
@@ -235,6 +245,14 @@ function atualizar(mostrar) {
         return chaveOutro(p, so) || (p.itens || []).some(function (i) { return so.indexOf(i.local) >= 0 && !i.fora && (p.separados || []).indexOf(i.local) < 0; });
       });
     }
+    // Luiz, 10/12: pedido CANCELADO no UniPlus (vem marcado 'cancelado'): sai das listas e vira aviso vermelho com
+    // alarme ate a pessoa tocar em "Ciente" ("separaram a mercadoria, desceu e voltou")
+    var cancAntes = {}; (S.cancs || []).forEach(function (p) { cancAntes[p.numero] = 1; });
+    S.cancs = d.pedidos.filter(function (p) { return p.cancelado && !S.cientes[p.numero + '|' + (p.cancelou_em || '')]; });
+    d.pedidos = d.pedidos.filter(function (p) { return !p.cancelado; });
+    var cNovos = S.cancs.filter(function (p) { return !cancAntes[p.numero]; });
+    Object.keys(S.sel).forEach(function (n) { if (S.cancs.some(function (p) { return p.numero === n; })) delete S.sel[n]; });
+    if (cNovos.length) setTimeout(function () { alarmeCancelado(cNovos); }, 300);
     // Luiz, 03/12: pedido aberto aparece para TODOS do local; a pessoa escolhida em "Mandar para o app" so decide
     // de quem e o ROMANEIO (rom[local].para). Romaneio de outro local mandado para mim (Gabriel: Chacara) tambem vem.
     var novos = d.pedidos.filter(function (p) { return mandado(p, d.locais) && !S.vistos[p.numero + '|' + mandado(p, d.locais)]; });
@@ -340,6 +358,7 @@ function telaInicio() {
   // Luiz, 03/12 noite: busca em cima - numero do pedido ou nome do cliente
   h += '<input id="busca" class="campo" type="search" autocomplete="off" placeholder="🔎 Buscar pedido ou cliente" ' +
     'style="margin:14px 0 0" oninput="buscar(this.value)" value="' + esc(S.busca || '') + '"><div id="resBusca"></div><div id="corpoIni">';
+  h += cancHtml(S.cancs || []);
   // Luiz, 03/12 noite: um card so "Romaneios disponiveis"; tocando abre a lista dos romaneios
   var uR = 0; roms.forEach(function (r) { uR += r.peds.filter(function (p) { return p.prioridade === 'URGENTE'; }).length; });
   h += '<div class="rot">Romaneios</div>';
@@ -367,6 +386,34 @@ function telaInicio() {
   if (S.busca) buscar(S.busca);
   d.pedidos.forEach(function (p) { var m = mandado(p, d.locais); if (m) S.vistos[p.numero + '|' + m] = 1; });
   salvar();
+}
+// ------------------------------------------------------------------ Luiz, 10/12: PEDIDO CANCELADO
+function cancHtml(lista) {
+  if (!lista.length) return '';
+  return '<div class="canc"><h2>❌ PEDIDO CANCELADO' + (lista.length > 1 ? ' (' + lista.length + ')' : '') + '</h2>' +
+    '<div>Não separe. Se já separou, devolva a mercadoria para o lugar.</div>' +
+    lista.map(function (p) {
+      var js = p.ja_separado || [];
+      return '<div class="cp"><b>Pedido ' + esc(p.numero) + '</b> · ' + esc(p.cliente) +
+        (p.vendedor ? '<br>Vendedor · ' + esc(primeiro(p.vendedor)) : '') +
+        (js.length ? '<br><b>Já tinha sido separado (' + esc(js.join(', ')) + '): devolva para o lugar.</b>' : '') +
+        '<ul>' + (p.itens || []).map(function (i) { return '<li>' + esc(i.q + ' ' + i.u + ' ' + i.n) + ' <i>(' + esc(i.local) + ')</i></li>'; }).join('') + '</ul>' +
+        '<button onclick="cienteCanc(\'' + esc(p.numero) + '\')">Ciente</button></div>';
+    }).join('') + '</div>';
+}
+function alarmeCancelado(lista) {
+  tocar(); setTimeout(tocar, 700); setTimeout(erroSom, 1400);
+  var o = $('cancov'); if (!o) { o = document.createElement('div'); o.id = 'cancov'; document.body.appendChild(o); }
+  o.innerHTML = cancHtml(S.cancs);
+  if (!S.cancs.length) o.remove();
+}
+function cienteCanc(n) {
+  S.cancs.forEach(function (p) { if (p.numero === n) S.cientes[p.numero + '|' + (p.cancelou_em || '')] = 1; });
+  S.cancs = S.cancs.filter(function (p) { return p.numero !== n; });
+  salvar();
+  var o = $('cancov'); if (o) { if (S.cancs.length) o.innerHTML = cancHtml(S.cancs); else o.remove(); }
+  if (S.tela === 'inicio') telaInicio(); else if (S.tela === 'lista') telaLista(); else if (S.tela === 'roms') telaRoms();
+  else if (S.tela === 'manifesto') telaManifesto();
 }
 function abrirRoms() { telaRoms(); window.scrollTo(0, 0); }
 function telaRoms() {
