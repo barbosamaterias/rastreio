@@ -883,6 +883,20 @@ function tocar() {
 document.addEventListener('click', somLiberar, { once: true });
 document.addEventListener('visibilitychange', function () { if (!document.hidden && S.t) atualizar(false); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+// Luiz, 10/12: o celular que deixa o app aberto ficava com a versao antiga. Ao abrir, ao voltar para o app e a cada
+// 5 min confere na internet se tem versao nova e recarrega sozinho (nunca no meio de uma separacao).
+var VERSAO_PAGINA = '2026-12-10b';
+function conferirVersao() {
+  if (TESTE || (S.tela && ['inicio', 'roms', 'lista'].indexOf(S.tela) < 0)) return;
+  if (document.getElementById('cancov')) return;           // aviso de cancelado aberto: espera o Ciente
+  fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+    var m = /VERSAO_PAGINA = '([^']+)'/.exec(t);
+    if (m && m[1] !== VERSAO_PAGINA) location.replace(location.pathname + '?v=' + m[1]);
+  }).catch(function () {});
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) conferirVersao(); });
+setTimeout(conferirVersao, 1500);
+setInterval(conferirVersao, 300000);
 S.t ? atualizar(true) : telaEntrar();
 </script>
 </body>
