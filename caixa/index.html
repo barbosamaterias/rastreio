@@ -46,6 +46,9 @@ h1 { font-size:22px; margin:4px 0 2px; font-weight:700; }
 .vazio { text-align:center; color:var(--cz); padding:30px 10px; font-size:15px; }
 .toast { position:fixed; left:50%; bottom:calc(110px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#1F2328; color:#fff; padding:11px 16px; border-radius:12px; font-size:14px; z-index:20; max-width:90%; text-align:center; }
 .abas { display:flex; gap:8px; margin-bottom:10px; }
+.modos { display:flex; background:var(--cf); border-radius:14px; padding:4px; margin:4px 0 12px; }
+.md { flex:1; border-radius:11px; padding:11px 6px; font-size:15px; font-weight:700; background:transparent; color:var(--cz); }
+.md.on { background:#fff; color:var(--vm); box-shadow:0 1px 3px rgba(0,0,0,.12); }
 .aba { flex:1; border-radius:12px; padding:11px 6px; font-size:15px; font-weight:600; background:var(--cf); color:var(--cz); }
 .aba.on { background:var(--vmc); color:var(--vm); } .aba.on.vd { background:var(--vdc); color:var(--vd); }
 .estado { font-size:12px; color:var(--cz); margin:0 2px 10px; display:flex; justify-content:space-between; }
@@ -92,7 +95,9 @@ h1 { font-size:22px; margin:4px 0 2px; font-weight:700; }
 var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIMMUMgVPXfPpQd_RYVJ8ig-BKM8I3RWjIa5lWVI/exec';
 var LOGO = '../separacao/logo.png';
 var S = { t: localStorage.getItem('cx_t') || '', nome: localStorage.getItem('cx_nome') || '', tela: '', aba: 'ag', busca: '',
-          lista: lerJ('cx_lista', []), feitos: lerJ('cx_feitos', {}), em: '', ultOk: 0, vistos: lerJ('cx_vistos', {}), ped: null, R: null, timer: null };
+          lista: lerJ('cx_lista', []), feitos: lerJ('cx_feitos', {}), em: '', ultOk: 0, vistos: lerJ('cx_vistos', {}), ped: null, R: null, timer: null,
+          // 11/12: cupons a emitir (Conferencias) -> trocar para nota fiscal
+          modo: localStorage.getItem('cx_modo') || 'ret', cupons: lerJ('cx_cupons', []), nf: lerJ('cx_nf', {}), cTodos: false, cup: null, N: null };
 function lerJ(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function $(id) { return document.getElementById(id); }
@@ -112,11 +117,15 @@ var FICT = [
   { n: '510224', cli: 'PAULO DONIZETTI GONCALVES (RCT)', cc: '5501', pes: [{ nome: 'Carlos Pereira', tel: '(35) 99876-5432', titular: false }, { nome: 'Paulo Donizetti', tel: '', titular: true }], v: 129, vend: 'Lucas Prado', h: '12:48', cond: '30 dias', itens: [{ q: '10', u: 'SC', n: 'CIMENTO CP II 50 KG' }, { q: '2', u: 'M3', n: 'AREIA MEDIA' }] },
   { n: '510223', cli: 'MARIA VITORIA DE SOUZA SILVA', v: 120.8, vend: 'Ana Paula', h: '12:47', cond: '30 dias', itens: [{ q: '1', u: 'GL', n: 'TINTA ACRILICA BRANCO 3,6 L' }] },
   { n: '510210', cli: 'EBERLE RICARDO CAMILO', v: 344, vend: 'Pedro Henrique', h: '12:24', cond: '30 dias', canc: true, itens: [{ q: '4', u: 'UN', n: 'TELHA FIBROCIMENTO 2,44' }] }];
+var FICT_C = [
+  { k: 'RESD2831650088770524FHDW1WKK91DF909', d: '2026-12-11T10:12', v: 25, f: 'Pix', m: 'Caixa Maria', p: '511999', pc: 'ANDRE AUGUSTO BRAZ', c: '', pg: 'Andre Augusto Braz', mot: 'pedido achado pelo valor e hora (conferir)' },
+  { k: 'RESN5162320088770524DZFSDF9O1A9DD61', d: '2026-12-11T10:11', v: 390.1, f: 'Pix', m: 'Maquininha SN516232', p: '', pc: '', c: '', pg: 'supermercado G+', mot: '' },
+  { k: 'RELG15661810887705244CM92UNE69F5B5F', d: '2026-12-10T16:10', v: 370.4, f: 'Crédito', m: 'Caixa Paula', p: '511996', pc: 'RODRIGO MARQUES LAGROTTA', c: 'RODRIGO MARQUES LAGROTTA', pg: '', mot: '' }];
 function get(q) {
   if (TESTE) {
     if (q.api === 'cx_nomes') return Promise.resolve({ ok: true, nomes: ['JAQUELINE', 'MIRIAN'] });
     if (q.api === 'cx_sal') return Promise.resolve({ ok: true, nome: q.nome, tipo: 'p', sal: '00' });
-    if (q.api === 'cx_lista') return Promise.resolve({ ok: true, lista: FICT, em: new Date().toISOString(), feitos: S.feitos });
+    if (q.api === 'cx_lista') return Promise.resolve({ ok: true, lista: FICT, em: new Date().toISOString(), feitos: S.feitos, cupons: FICT_C, nf: S.nf });
   }
   // 10/12: sem resposta em 30 s = erro (a lista nao fica presa esperando)
   var ac = window.AbortController ? new AbortController() : null, tm = ac ? setTimeout(function () { ac.abort(); }, 30000) : 0;
@@ -189,23 +198,32 @@ function atualizar() {
     (d.lista || []).forEach(function (p) { if (!S.vistos[p.n]) { S.vistos[p.n] = prim ? 1 : agora; if (S.lista.length && !antes[p.n]) novo = true; } });
     Object.keys(S.vistos).forEach(function (k) { if (agora - S.vistos[k] > 2 * 86400000) delete S.vistos[k]; });
     S.lista = d.lista || []; S.feitos = d.feitos || {}; S.em = d.em || ''; S.ultOk = agora;
+    if (d.cupons) { S.cupons = d.cupons; localStorage.setItem('cx_cupons', JSON.stringify(S.cupons)); }
+    if (d.nf) { Object.keys(d.nf).forEach(function (k) { S.nf[k] = d.nf[k]; }); localStorage.setItem('cx_nf', JSON.stringify(S.nf)); }
     localStorage.setItem('cx_lista', JSON.stringify(S.lista)); localStorage.setItem('cx_feitos', JSON.stringify(S.feitos)); localStorage.setItem('cx_vistos', JSON.stringify(S.vistos));
-    if (novo) okSom();
+    if (novo && S.modo === 'ret') okSom();
     if (S.tela === 'lista') desenharLista();
   }).catch(function () { if (S.tela === 'lista') desenharLista(); })
     .then(function () { if (S.tela === 'lista') S.timer = setTimeout(atualizar, document.hidden ? 15000 : 3000); });
 }
 document.addEventListener('visibilitychange', function () { if (!document.hidden && S.tela === 'lista') atualizar(); });
 function telaLista() {
-  S.tela = 'lista'; S.ped = null; window.scrollTo(0, 0);
+  S.tela = 'lista'; S.ped = null; S.cup = null; window.scrollTo(0, 0);
+  var cup = S.modo === 'cup';
   $('app').innerHTML = topo(true) + '<div class="wrap"><h1>Olá, ' + esc(cap(S.nome).split(' ')[0]) + '</h1>' +
-    '<p class="sub">Retira na loja a prazo · pedidos de hoje</p>' +
-    '<input id="bu" class="campo" inputmode="search" autocomplete="off" placeholder="Buscar número do pedido ou cliente" value="' + esc(S.busca) + '" oninput="S.busca=this.value;desenharLista()">' +
+    '<div class="modos"><button class="md' + (cup ? '' : ' on') + '" onclick="trocarModo(\'ret\')">Retira a prazo</button>' +
+    '<button class="md' + (cup ? ' on' : '') + '" onclick="trocarModo(\'cup\')">Cupons a emitir <span id="ncup"></span></button></div>' +
+    '<p class="sub">' + (cup ? 'Pagamentos que vão sair em cupom · toque para trocar para nota fiscal' : 'Retira na loja a prazo · pedidos de hoje') + '</p>' +
+    '<input id="bu" class="campo" inputmode="search" autocomplete="off" placeholder="' + (cup ? 'Buscar valor, pedido ou cliente' : 'Buscar número do pedido ou cliente') +
+    '" value="' + esc(S.busca) + '" oninput="S.busca=this.value;desenharLista()">' +
     '<div id="lst"></div></div>';
   desenharLista(); atualizar();
 }
+function trocarModo(m) { S.modo = m; S.busca = ''; localStorage.setItem('cx_modo', m); telaLista(); }
 function desenharLista() {
   var el = $('lst'); if (!el) return;
+  var nc = $('ncup'); if (nc) { var q = cuponsDela(false).length; nc.textContent = q ? '(' + q + ')' : ''; }
+  if (S.modo === 'cup') { desenharCupons(el); return; }
   var b = S.busca.trim().toUpperCase(), feitos = S.feitos || {};
   var ls = S.lista.filter(function (p) { return !b || p.n.indexOf(b) >= 0 || String(p.cli).toUpperCase().indexOf(b) >= 0; });
   var ag = ls.filter(function (p) { return !feitos[p.n]; }), ok = ls.filter(function (p) { return feitos[p.n]; });
@@ -227,6 +245,121 @@ function desenharLista() {
           esc(p.h) + ' · ' + esc(p.vend)) + '</div>' + (nv ? '<span class="tag novo">NOVO</span>' : '') + (p.canc ? '<span class="tag canc">CANCELADO NO UNIPLUS</span>' : '') +
         '</div><div class="vl">' + br(p.v) + '</div></div>'; }).join('') :
       '<div class="vazio">' + (b ? 'Nada com essa busca.' : S.aba === 'ok' ? 'Nenhum registrado ainda hoje.' : 'Nenhum pedido aguardando.') + '</div>') + '</div>';
+}
+
+// ------------------------------------------------------------------ cupons a emitir -> trocar para nota fiscal
+// Luiz, 11/12: "a caixa ve a lista dos cupons dela que estao para emitir; se algum vai ser nota fiscal, toca em
+// Trocar para nota fiscal e preenche os dados da nota". Vai para Notas fiscais a emitir nas Conferencias.
+function primeiro(n) { return String(n || '').trim().split(/\s+/)[0].toUpperCase(); }
+function cuponsDela(todos) {
+  var eu = primeiro(S.nome), nf = S.nf || {};
+  return (S.cupons || []).filter(function (c) { return !nf[c.k] && (todos || String(c.m).toUpperCase() === 'CAIXA ' + eu); });
+}
+function dataCup(d) { var s = String(d || ''); return s.length >= 16 ? s.slice(8, 10) + '/' + s.slice(5, 7) + ' ' + s.slice(11, 16) : s; }
+function desenharCupons(el) {
+  var b = S.busca.trim().toUpperCase(), bn = b.replace(',', '.');
+  var meus = cuponsDela(false), todos = cuponsDela(true), ls = S.cTodos ? todos : meus, vivo = Date.now() - S.ultOk < 20000;
+  ls = ls.filter(function (c) {
+    return !b || String(c.p).indexOf(b) >= 0 || (c.pc + ' ' + c.c + ' ' + c.pg + ' ' + c.m).toUpperCase().indexOf(b) >= 0 ||
+      Number(c.v).toFixed(2).indexOf(bn) === 0;
+  });
+  var trocados = Object.keys(S.nf || {}).filter(function (k) { return primeiro(S.nf[k].caixa) === primeiro(S.nome); }).length;
+  el.innerHTML = '<div class="abas"><button class="aba' + (S.cTodos ? '' : ' on') + '" onclick="S.cTodos=false;desenharLista()">Meus (' + meus.length + ')</button>' +
+    '<button class="aba' + (S.cTodos ? ' on' : '') + '" onclick="S.cTodos=true;desenharLista()">Todos (' + todos.length + ')</button></div>' +
+    '<div class="estado"><span class="' + (vivo ? 'vivo' : 'parado') + '">' + (vivo ? 'Ao vivo' : 'Sem conexão · tentando de novo') + '</span><span>' +
+    (trocados ? trocados + ' trocado(s) para nota' : '') + '</span></div>' +
+    '<div class="cartao" style="padding:4px 14px">' + (ls.length ? ls.map(function (c) {
+      var quem = c.pc || c.c || c.pg;
+      return '<div class="ped" onclick="abrirCupom(\'' + esc(c.k) + '\')"><div class="num" style="font-size:13px;min-width:64px">' + esc(dataCup(c.d)) + '</div><div class="f">' +
+        '<div class="cli">' + esc(quem || 'Cliente não identificado') + '</div><div class="d">' + esc(c.f) + ' · ' + esc(c.m) + (c.p ? ' · pedido ' + esc(c.p) : '') + '</div>' +
+        '</div><div class="vl">' + br(c.v) + '</div></div>'; }).join('') :
+      '<div class="vazio">' + (b ? 'Nada com essa busca.' : S.cTodos ? 'Nenhum cupom a emitir.' : 'Nenhum cupom seu a emitir. Veja em Todos.') + '</div>') + '</div>';
+}
+function abrirCupom(k) {
+  var c = (S.cupons || []).filter(function (x) { return x.k === k; })[0]; if (!c) return;
+  parar(); S.tela = 'cupom'; S.cup = c;
+  if (!S.N || S.N.k !== k) S.N = { k: k, peds: c.p ? [c.p] : [], tipo: 'cliente', nome: '', doc: '', end: '', bai: '', cid: '', cep: '', ie: '', cont: '', obs: '' };
+  telaCupom(); window.scrollTo(0, 0);
+}
+function campoN(id, rot, k, extra) {
+  return '<label class="lbl">' + rot + '</label><input id="' + id + '" class="campo" autocomplete="off" ' + (extra || '') + ' value="' + esc(S.N[k]) +
+    '" oninput="S.N.' + k + '=this.value;marcarNf()">';
+}
+function telaCupom() {
+  var c = S.cup, N = S.N, ter = N.tipo === 'terceiro';
+  var h = topo(true, 'telaLista()') + '<div class="wrap">' +
+    '<div class="cartao cab"><div class="n">' + br(c.v) + '</div><div class="cl">' + esc(c.pc || c.c || c.pg || 'Cliente não identificado') + '</div>' +
+    '<div class="l">' + esc(c.f) + ' · ' + esc(c.m) + ' · ' + esc(dataCup(c.d)) + '</div>' +
+    (c.pg && c.pg.toUpperCase() !== String(c.pc || c.c).toUpperCase() ? '<div class="l">Quem pagou: ' + esc(c.pg) + '</div>' : '') +
+    (c.mot ? '<div class="l">' + esc(c.mot) + '</div>' : '') + '</div>' +
+    '<h1 style="font-size:20px;margin:18px 2px 4px">Trocar para nota fiscal</h1>' +
+    '<p class="sub">Vai para "Notas fiscais a emitir" nas Conferências com estes dados.</p>' +
+    '<div class="rot">Pedidos da nota</div><div class="cartao" style="padding:6px 14px">' +
+    (N.peds.length ? N.peds.map(function (n, i) {
+      return '<div class="it" style="justify-content:space-between;align-items:center"><div><b>Pedido ' + esc(n) + '</b>' +
+        (n === c.p && c.pc ? '<div class="lbl">' + esc(c.pc) + '</div>' : '') + '</div>' +
+        '<button class="op" style="flex:0;padding:6px 12px;font-size:13px" onclick="tirarPed(' + i + ')">Tirar</button></div>'; }).join('') :
+      '<div class="vazio" style="padding:12px">Digite o número do pedido abaixo</div>') + '</div>' +
+    '<div style="display:flex;gap:8px"><input id="np" class="campo" inputmode="numeric" autocomplete="off" placeholder="Nº do pedido" style="margin:0 0 14px">' +
+    '<button class="op" style="flex:0 0 110px;margin-bottom:14px" onclick="porPed()">Incluir</button></div>' +
+    '<div class="rot">Nota em nome de</div><div class="opc">' +
+    '<button class="op' + (ter ? '' : ' on') + '" onclick="S.N.tipo=\'cliente\';redesenhaNf()">Cliente do pedido</button>' +
+    '<button class="op' + (ter ? ' on' : '') + '" onclick="S.N.tipo=\'terceiro\';redesenhaNf()">Outra pessoa</button></div>' +
+    (ter ? campoN('nn', 'Nome completo / razão social *', 'nome', 'autocapitalize="words"') +
+      campoN('nd', 'CPF ou CNPJ *', 'doc', 'inputmode="numeric"') +
+      campoN('ne', 'Endereço (rua e número)', 'end') + campoN('nb', 'Bairro', 'bai') + campoN('nc', 'Cidade', 'cid') +
+      campoN('nz', 'CEP', 'cep', 'inputmode="numeric"') + campoN('ni', 'Inscrição estadual (se tiver)', 'ie') +
+      campoN('nt', 'Telefone / contato', 'cont', 'inputmode="tel"') : '') +
+    campoN('no', 'Observação (opcional)', 'obs') +
+    '<div class="msg" id="m"></div></div>' +
+    '<div class="barra"><div class="in"><button class="bt" id="bn" onclick="gravarNf()">Trocar para nota fiscal</button></div></div>';
+  $('app').innerHTML = h; marcarNf();
+  var np = $('np'); if (np) np.addEventListener('keydown', function (e) { if (e.key === 'Enter') porPed(); });
+}
+function redesenhaNf() { if (S.tela === 'cupom') { var y = window.scrollY; telaCupom(); window.scrollTo(0, y); } }
+function porPed() {
+  var n = String(($('np') || {}).value || '').replace(/\D/g, '');
+  if (n.length < 4) { toast('Digite o número do pedido.'); return; }
+  if (S.N.peds.indexOf(n) < 0) S.N.peds.push(n);
+  redesenhaNf();
+}
+function tirarPed(i) { S.N.peds.splice(i, 1); redesenhaNf(); }
+function faltaNf() {
+  var N = S.N;
+  if (!N.peds.length) return 'Inclua o número do pedido';
+  if (N.tipo === 'terceiro') {
+    if (String(N.nome).trim().length < 3) return 'Digite o nome de quem vai na nota';
+    var d = String(N.doc).replace(/\D/g, '').length;
+    if (d !== 11 && d !== 14) return 'CPF (11 números) ou CNPJ (14)';
+  }
+  return '';
+}
+function marcarNf() { var b = $('bn'); if (!b) return; var f = faltaNf(); b.textContent = f || 'Trocar para nota fiscal'; b.disabled = !!f; }
+function gravarNf(tent) {
+  var f = faltaNf(); if (f) { toast(f); return; }
+  var c = S.cup, N = S.N; tent = tent || 1;
+  if (tent === 1 && !confirm('Trocar o pagamento de ' + br(c.v) + ' para NOTA FISCAL dos pedidos ' + N.peds.join(', ') + '?')) return;
+  var b = $('bn'); if (b) { b.disabled = true; b.textContent = tent > 1 ? 'Gravando… (tentando de novo)' : 'Gravando…'; }
+  var ter = N.tipo === 'terceiro';
+  var dados = { chave: c.k, pedidos: N.peds.slice(), obs: String(N.obs).trim(),
+    pag: { data: c.d, valor: c.v, forma: c.f, maquina: c.m, cliente: c.c || c.pg },
+    destinatario: ter ? { tipo: 'terceiro', nome: String(N.nome).trim(), doc: String(N.doc).replace(/\D/g, ''), endereco: N.end, bairro: N.bai,
+      cidade: N.cid, cep: String(N.cep).replace(/\D/g, ''), ie: N.ie, contato: N.cont } : { tipo: 'cliente' }, em: new Date().toISOString() };
+  post({ acao: 'cx_nf', t: S.t, dados: dados }).then(function (r) {
+    if (sessaoCaiu(r)) return;
+    if (!r.ok) { var e = new Error(r.erro === 'terceiro' ? 'Falta o nome ou o CPF/CNPJ.' : r.erro === 'pedido' ? 'Falta o pedido.' : 'Não gravou. Tente de novo.'); e.resp = 1; throw e; }
+    S.nf[c.k] = { em: new Date().toISOString(), caixa: S.nome, pedidos: N.peds.slice() }; localStorage.setItem('cx_nf', JSON.stringify(S.nf));
+    okSom(); S.N = null; S.tela = 'feito';
+    $('app').innerHTML = topo(true) + '<div class="wrap"><div class="feito"><div class="ok">✓</div><h1>Trocado para nota fiscal</h1>' +
+      '<p class="sub">' + br(c.v) + ' · pedido(s) ' + esc(dados.pedidos.join(', ')) + (ter ? ' · em nome de <b>' + esc(dados.destinatario.nome) + '</b>' : '') +
+      '. Aparece em Notas fiscais a emitir nas Conferências em cerca de 1 minuto.</p></div>' +
+      '<button class="bt" onclick="telaLista()">Voltar para os cupons</button></div>';
+    window.scrollTo(0, 0);
+    setTimeout(function () { if (S.tela === 'feito') telaLista(); }, 3000);
+  }).catch(function (e) {
+    if (!e.resp && tent < 3 && S.tela === 'cupom') { setTimeout(function () { if (S.tela === 'cupom') gravarNf(tent + 1); }, tent * 2500); return; }
+    erroSom(); marcarNf(); toast(e.resp ? e.message : 'A internet falhou: não gravou. Toque de novo.');
+  });
 }
 
 // ------------------------------------------------------------------ pedido: foto da nota assinada + quem retirou
@@ -413,7 +546,7 @@ document.addEventListener('click', somLiberar, { once: true });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 10/12: celular com o app aberto o dia todo ficava na versao antiga - confere se tem versao nova ao voltar
 // para o app e a cada 5 min (so na lista, nunca no meio de um registro)
-var VERSAO_PAGINA = '2026-12-10c';
+var VERSAO_PAGINA = '2026-12-11a';
 function conferirVersao() {
   if (TESTE || (S.tela && S.tela !== 'lista' && S.tela !== 'entrar')) return;
   fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
