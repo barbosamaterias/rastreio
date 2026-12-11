@@ -312,7 +312,9 @@ function chaveMand(p, locais) {
   var eu = normNome(S.nome), m = p.mandado || {};
   // 'Todos' = o que a Logistica manda sem local = Loja + Barracao (a Chacara tem o romaneio dela, chave 'Chácara Poços')
   var lb = locais.indexOf('Loja') >= 0 || locais.indexOf('Barracão') >= 0;
-  var ks = Object.keys(m).filter(function (k) { return ((k === 'Todos' && lb) || locais.indexOf(k) >= 0) && (!paraDe(p, k) || paraDe(p, k) === eu); });
+  // Luiz, 11/12: o login do Luiz (local 'Tudo') ve os romaneios de TODOS os separadores
+  var tudo = S.local === 'Tudo' || (S.dados || {}).local === 'Tudo';
+  var ks = Object.keys(m).filter(function (k) { return ((k === 'Todos' && lb) || locais.indexOf(k) >= 0) && (tudo || !paraDe(p, k) || paraDe(p, k) === eu); });
   return ks.length ? ks[0] : chaveOutro(p, locais);
 }
 // locais dos itens que EU separo neste pedido (romaneio de outro local -> so os itens daquele local)
@@ -913,7 +915,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 10/12: o celular que deixa o app aberto ficava com a versao antiga. Ao abrir, ao voltar para o app e a cada
 // 5 min confere na internet se tem versao nova e recarrega sozinho (nunca no meio de uma separacao).
-var VERSAO_PAGINA = '2026-12-10c';
+var VERSAO_PAGINA = '2026-12-11a';
 function conferirVersao() {
   if (TESTE || (S.tela && ['inicio', 'roms', 'lista'].indexOf(S.tela) < 0)) return;
   if (document.getElementById('cancov')) return;           // aviso de cancelado aberto: espera o Ciente
