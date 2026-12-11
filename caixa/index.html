@@ -272,8 +272,10 @@ function desenharLista() {
 function primeiro(n) { return String(n || '').trim().split(/\s+/)[0].toUpperCase(); }
 function cuponsDela(todos) {
   var eu = primeiro(S.nome), nf = S.nf || {};
-  return (S.cupons || []).filter(function (c) { return !c.fe && !nf[c.k] && (todos || String(c.m).toUpperCase() === 'CAIXA ' + eu); });
+  return (S.cupons || []).filter(function (c) { return !c.fe && !nf[c.k] && (todos || adm() || String(c.m).toUpperCase() === 'CAIXA ' + eu); });
 }
+// Luiz 11/12: o acesso do Luiz Barbosa ve tudo (a visao de todos os caixas)
+function adm() { return /^LUIZ\s+BARBOSA/i.test(String(S.nome || '').trim()); }
 function naHora() { var nf = S.nf || {}; return (S.cupons || []).filter(function (c) { return c.fe && !nf[c.k]; }); }
 function alarmeNf() { bipe([[880, 0, 0.18], [1320, 0.22, 0.18], [880, 0.44, 0.18], [1320, 0.66, 0.25]]); try { if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 300]); } catch (e) {} }
 function balcao(c) { var s = String(c.pc || '').toUpperCase(); return !s || s.indexOf('BALC') >= 0; }
@@ -285,9 +287,10 @@ function desenharCupons(el) {
     return !b || String(c.p).indexOf(b) >= 0 || (c.pc + ' ' + c.c + ' ' + c.pg + ' ' + c.m).toUpperCase().indexOf(b) >= 0 ||
       Number(c.v).toFixed(2).indexOf(bn) === 0;
   });
-  var trocados = Object.keys(S.nf || {}).filter(function (k) { return primeiro(S.nf[k].caixa) === primeiro(S.nome); }).length;
-  el.innerHTML = '<div class="abas"><button class="aba' + (S.cTodos ? '' : ' on') + '" onclick="S.cTodos=false;desenharLista()">Meus (' + meus.length + ')</button>' +
-    '<button class="aba' + (S.cTodos ? ' on' : '') + '" onclick="S.cTodos=true;desenharLista()">Todos (' + todos.length + ')</button></div>' +
+  var trocados = Object.keys(S.nf || {}).filter(function (k) { return adm() || primeiro(S.nf[k].caixa) === primeiro(S.nome); }).length;
+  el.innerHTML = (adm() ? '<div class="abas"><button class="aba on">Todos os caixas (' + todos.length + ')</button></div>' :
+    '<div class="abas"><button class="aba' + (S.cTodos ? '' : ' on') + '" onclick="S.cTodos=false;desenharLista()">Meus (' + meus.length + ')</button>' +
+    '<button class="aba' + (S.cTodos ? ' on' : '') + '" onclick="S.cTodos=true;desenharLista()">Todos (' + todos.length + ')</button></div>') +
     '<div class="estado"><span class="' + (vivo ? 'vivo' : 'parado') + '">' + (vivo ? 'Ao vivo' : 'Sem conexão · tentando de novo') + '</span><span>' +
     (trocados ? trocados + ' trocado(s) para nota' : '') + '</span></div>' +
     '<div class="cartao" style="padding:4px 14px">' + (ls.length ? ls.map(function (c) {
@@ -604,7 +607,7 @@ document.addEventListener('click', somLiberar, { once: true });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 10/12: celular com o app aberto o dia todo ficava na versao antiga - confere se tem versao nova ao voltar
 // para o app e a cada 5 min (so na lista, nunca no meio de um registro)
-var VERSAO_PAGINA = '2026-12-11b';
+var VERSAO_PAGINA = '2026-12-11c';
 function conferirVersao() {
   if (TESTE || (S.tela && S.tela !== 'lista' && S.tela !== 'entrar')) return;
   fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
