@@ -300,6 +300,10 @@ function telaAgora() {
       (kmDe(c).v ? 'rodou ' + n1(kmDe(c).v) + ' km' + (kmDe(c).gps ? ' (GPS)' : '') : '') + '</span></div>';
     if (c.motorista) h += '<div class="gps ' + g.cls + '">' + g.t + '</div>';
     if (pb || oc) h += '<div class="alerta">' + (pb ? pb + ' problema(s) no checklist' : '') + (pb && oc ? ' · ' : '') + (oc ? oc + ' ocorrência(s) aberta(s)' : '') + '</div>';
+    // Luiz, 12/12: passou do limite de velocidade hoje
+    var vl = c.velocidade || [];
+    if (vl.length) h += '<div class="alerta">Excesso de velocidade: ' + vl.length + 'x hoje · máx. ' +
+      Math.max.apply(null, vl.map(function (x) { return x.vmax; })) + ' km/h (última às ' + esc(vl[0].hora) + ')</div>';
     h += '</div>';
   });
   h += '<div class="hora">Logística atualizou às ' + hm(S.dados && S.dados.em) + ' · GPS ao vivo a cada 20 s</div></div>' + abas();
@@ -403,6 +407,17 @@ function atualizarFicha() {
       x.problemas.map(function (p) { return '<div class="pb">' + esc(p) + '</div>'; }).join('') + '</div>';
   });
   h += '</div>';
+  // Luiz, 12/12: excesso de velocidade de hoje (acima do limite por 10 s ou mais)
+  if ((c.velocidade || []).length) {
+    h += '<div class="rot">Excesso de velocidade hoje</div><div class="cx">';
+    c.velocidade.forEach(function (x) {
+      var t = x.segundos >= 60 ? Math.floor(x.segundos / 60) + ' min ' + (x.segundos % 60) + ' s' : x.segundos + ' s';
+      h += '<div class="item"><div class="a"><div class="c">' + esc(x.hora) + ' · ' + x.vmax + ' km/h</div><div class="s vol">limite ' + x.limite + '</div></div>' +
+        '<div class="d">' + esc(cap(x.motorista)) + ' · durou ' + t +
+        (x.mapa ? ' · <a href="' + esc(x.mapa) + '" target="_blank" onclick="event.stopPropagation()">ver no mapa</a>' : '') + '</div></div>';
+    });
+    h += '</div>';
+  }
   // ocorrencias
   h += '<div class="rot">Ocorrências de hoje</div><div class="cx">';
   if (!(c.ocorrencias || []).length) h += '<div class="vazio" style="padding:18px">Nenhuma ocorrência hoje.</div>';
