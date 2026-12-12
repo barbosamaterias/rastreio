@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#CC0A1E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Auditoria">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../separacao/icone-180.png">
+<link rel="icon" href="../separacao/icone-192.png">
+<title>Auditoria · Comercial Barbosa</title>
+<!-- App da AUDITORIA (Luiz, 12/12/2026): o Lucas (auditor e responsavel pelos processos) recebe TODAS as ocorrencias da
+     Logistica, os cancelamentos pedidos no grupo, as trocas por defeito e o aviso de CAMINHAO CHEGANDO com ocorrencia
+     (GPS do app do motorista). Em cada um escreve o que achou e responde: Investiguei / Conferi o caminhao / Validado /
+     Nao validado. Nuvem: script "Rastreio Motoristas Barbosa" (arquivo auditoria.gs). ?teste = dados ficticios. -->
+<style>
+:root { --vm:#CC0A1E; --vme:#A50818; --vmc:#FDECEE; --vd:#0F7B45; --vdc:#E8F5EE; --az:#1D4E89; --azc:#EAF1FA; --am:#8A5A00; --amc:#FFF5DB;
+        --tx:#1F2328; --cz:#6E7781; --cf:#F4F5F7; --ln:#E6E8EB; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body { margin:0; background:#fff; color:var(--tx); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; }
+body { padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
+button { font:inherit; border:0; cursor:pointer; }
+.topo { background:var(--vm); color:#fff; padding:calc(40px + env(safe-area-inset-top)) 18px 12px; position:relative; text-align:center; }
+.topo img { height:64px; max-width:80%; display:block; margin:0 auto 6px; }
+.topo .app { font-size:16px; letter-spacing:4px; font-weight:800; }
+.topo .sair, .topo .rec { position:absolute; top:calc(10px + env(safe-area-inset-top)); background:rgba(255,255,255,.16); color:#fff; border-radius:20px; padding:6px 12px; font-size:13px; }
+.topo .sair { right:12px; } .topo .rec { left:12px; }
+.wrap { padding:16px 18px 0; max-width:640px; margin:0 auto; }
+h1 { font-size:22px; margin:4px 0 2px; font-weight:700; }
+.sub { color:var(--cz); font-size:15px; margin:0 0 14px; }
+.cartao { background:#fff; border:1px solid var(--ln); border-radius:16px; padding:14px 16px; margin-bottom:12px; }
+.rot { font-size:12px; color:var(--cz); letter-spacing:.6px; font-weight:600; text-transform:uppercase; margin:18px 2px 8px; }
+.campo { display:block; width:100%; font-size:17px; padding:13px 14px; border-radius:12px; border:0; background:var(--cf); margin:6px 0 14px; color:var(--tx); font-family:inherit; }
+textarea.campo { min-height:110px; resize:vertical; }
+.lbl { font-size:13px; color:var(--cz); }
+.bt { display:block; width:100%; background:var(--vm); color:#fff; font-size:17px; font-weight:600; padding:15px; border-radius:14px; }
+.bt:active { background:var(--vme); } .bt.vd { background:var(--vd); } .bt[disabled] { opacity:.45; }
+.msg { color:var(--vm); font-size:14px; min-height:18px; margin:8px 2px; }
+.barra { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--ln); padding:12px 18px calc(12px + env(safe-area-inset-bottom)); }
+.barra .in { max-width:640px; margin:0 auto; display:flex; gap:10px; }
+.vazio { text-align:center; color:var(--cz); padding:30px 10px; font-size:15px; }
+.toast { position:fixed; left:50%; bottom:calc(110px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#1F2328; color:#fff; padding:11px 16px; border-radius:12px; font-size:14px; z-index:20; max-width:90%; text-align:center; }
+.modos { display:flex; background:var(--cf); border-radius:14px; padding:4px; margin:4px 0 10px; }
+.md { flex:1; border-radius:11px; padding:11px 6px; font-size:15px; font-weight:700; background:transparent; color:var(--cz); }
+.md.on { background:#fff; color:var(--vm); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+.chips { display:flex; gap:6px; overflow-x:auto; margin:0 0 10px; padding-bottom:2px; }
+.chip { flex:0 0 auto; border-radius:20px; padding:7px 12px; font-size:13px; font-weight:600; background:var(--cf); color:var(--cz); }
+.chip.on { background:var(--tx); color:#fff; }
+.estado { font-size:12px; color:var(--cz); margin:0 2px 10px; display:flex; justify-content:space-between; }
+.estado .vivo::before, .estado .parado::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:6px; vertical-align:1px; }
+.estado .vivo::before { background:var(--vd); } .estado .parado::before { background:#C08A00; }
+.cheg { background:var(--vmc); border:2px solid var(--vm); border-radius:16px; padding:12px 14px; margin:4px 0 12px; }
+.cheg .t { color:var(--vm); font-weight:800; font-size:15px; letter-spacing:.4px; }
+.cheg .c { display:flex; align-items:center; gap:10px; background:#fff; border-radius:12px; padding:10px 12px; margin-top:8px; cursor:pointer; }
+.cheg .c .f { flex:1; font-size:15px; } .cheg .c .d { font-size:12px; color:var(--cz); margin-top:2px; }
+.cheg .c .ir { background:var(--vm); color:#fff; font-weight:700; font-size:13px; border-radius:10px; padding:8px 10px; white-space:nowrap; }
+.item { padding:14px 2px; border-top:1px solid var(--ln); cursor:pointer; }
+.item:first-child { border-top:0; }
+.item .l1 { display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
+.item .ti { font-weight:700; font-size:15px; } .item .hr { font-size:12px; color:var(--cz); white-space:nowrap; }
+.item .l2 { font-size:14px; color:#344054; margin-top:3px; }
+.item .tx { font-size:14px; color:var(--cz); margin-top:3px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.tag { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.4px; border-radius:6px; padding:1px 6px; margin:5px 6px 0 0; }
+.tag.oc { background:var(--azc); color:var(--az); } .tag.ca { background:var(--amc); color:var(--am); } .tag.de { background:var(--vmc); color:var(--vm); }
+.tag.ok { background:var(--vdc); color:var(--vd); } .tag.no { background:var(--vmc); color:var(--vm); } .tag.novo { background:var(--tx); color:#fff; }
+.cab .n { font-size:22px; font-weight:800; } .cab .cl { font-size:16px; font-weight:600; margin-top:2px; }
+.cab .l { font-size:14px; color:#344054; margin-top:4px; }
+.txt { font-size:15px; line-height:1.45; white-space:pre-wrap; }
+.fazer { background:var(--cf); border-radius:12px; padding:10px 12px; font-size:14px; color:#344054; margin-top:10px; }
+.fotos { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 6px; }
+.ft { width:96px; height:96px; border-radius:12px; background:var(--cf) center/cover; position:relative; }
+.ft .st { position:absolute; left:4px; bottom:4px; font-size:11px; font-weight:700; color:#fff; background:rgba(0,0,0,.55); border-radius:6px; padding:1px 5px; }
+.ft .st.okf { background:rgba(26,127,55,.85); } .ft.er { outline:3px solid var(--vm); cursor:pointer; } .ft.er .st { background:var(--vm); }
+.ft .x { position:absolute; right:-6px; top:-6px; width:24px; height:24px; border-radius:50%; background:#1F2328; color:#fff; font-size:14px; line-height:24px; text-align:center; }
+.ft.add { display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:13px; font-weight:600; color:var(--cz); border:2px dashed #C4C9D0; background:#fff; cursor:pointer; text-align:center; padding:6px; }
+.ft.add b { font-size:30px; font-weight:300; line-height:30px; }
+.lnk { display:inline-block; color:var(--az); font-size:14px; font-weight:600; margin:4px 12px 0 0; text-decoration:none; }
+.opc { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 14px; }
+.op { flex:1 1 40%; border:2px solid var(--ln); border-radius:12px; padding:12px 8px; font-size:15px; font-weight:600; background:#fff; color:var(--tx); }
+.op.on { border-color:var(--vm); background:var(--vmc); color:var(--vm); } .op.on.vd { border-color:var(--vd); background:var(--vdc); color:var(--vd); }
+.op.peq { flex:0 0 auto; padding:8px 12px; font-size:14px; }
+.reg { background:var(--vdc); color:var(--vd); border-radius:12px; padding:12px 14px; font-size:15px; margin-bottom:12px; }
+.feito { text-align:center; padding:26px 6px 10px; }
+.feito .ok { width:72px; height:72px; border-radius:50%; background:var(--vd); color:#fff; font-size:40px; line-height:72px; margin:0 auto 12px; }
+</style>
+</head>
+<body>
+<div id="app"><div class="vazio">Carregando…</div></div>
+<script>
+var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIMMUMgVPXfPpQd_RYVJ8ig-BKM8I3RWjIa5lWVI/exec';
+var LOGO = '../separacao/logo.png';
+var S = { t: localStorage.getItem('au_t') || '', nome: localStorage.getItem('au_nome') || '', tela: '', modo: 'pend', cat: '', busca: '',
+          lista: lerJ('au_lista', []), feitos: lerJ('au_feitos', {}), em: '', ultOk: 0, vistos: lerJ('au_vistos', {}), cheg: lerJ('au_cheg', {}),
+          it: null, R: null, timer: null };
+function lerJ(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function $(id) { return document.getElementById(id); }
+function toast(t) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3500); }
+function br(v) { return 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function cap(n) { return String(n || '').toLowerCase().split(' ').map(function (p) { return p.charAt(0).toUpperCase() + p.slice(1); }).join(' '); }
+function dm(s) { s = String(s || ''); return s.length >= 16 ? s.slice(8, 10) + '/' + s.slice(5, 7) + ' ' + s.slice(11, 16) : s; }
+function hoje(s) { var d = new Date(); return String(s || '').slice(0, 10) === d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function topo(sair, volta) {
+  return '<div class="topo">' + (volta ? '<button class="rec" onclick="' + volta + '">‹ Voltar</button>' : '') +
+    (sair ? '<button class="sair" onclick="sair()">Sair</button>' : '') +
+    '<img src="' + LOGO + '" alt="Comercial Barbosa"><div class="app">AUDITORIA</div></div>';
+}
+var CAT = { ocorrencia: ['OCORRÊNCIA', 'oc'], cancelamento: ['CANCELAMENTO', 'ca'], defeito: ['DEFEITO', 'de'] };
+var EST = { investigado: 'Investigado', conferido: 'Caminhão conferido', validado: 'Defeito validado', nao_validado: 'NÃO validado' };
+var ERRO_DE = ['Ninguém', 'Separação', 'Carregamento', 'Motorista', 'Vendedor', 'Caixa', 'Cliente', 'Fornecedor', 'Sistema', 'Outro'];
+
+// ?teste no endereco = dados ficticios, nada vai para a nuvem (com itens_teste.json ao lado da pagina, usa ele)
+var TESTE = /[?&#]teste/.test(location.href);
+var FICT = [
+  { id: 'O:T1', cat: 'ocorrencia', em: agoraIso(-8), titulo: 'Entrega parcial', texto: 'Faltaram 10 SC CIMENTO CP II 50 KG na obra', pedido: '512001', cliente: 'CLIENTE DE TESTE UM', vendedor: 'Vendedor A',
+    carga: '280', motorista: 'MOTORISTA TESTE', quem: 'MOTORISTA TESTE (app do motorista)', origem: 'app motorista', volta: true, cam: { estado: 'chegando', km: 1.6, volta: '' },
+    fazer: 'O motorista marcou no app o que NÃO foi entregue: a carga fica só com o que foi.' },
+  { id: 'O:T2', cat: 'ocorrencia', em: agoraIso(-55), titulo: 'Produto em falta', texto: 'Falta 2 UN REGISTRO GAVETA 3/4', pedido: '512010', cliente: 'CLIENTE DE TESTE DOIS', vendedor: 'Vendedor B',
+    carga: '', motorista: '', quem: 'Separador (app separação)', origem: 'app separação', volta: true },
+  { id: 'O:T3', cat: 'ocorrencia', em: agoraIso(-120), titulo: 'Cliente ausente', texto: 'ninguém no local', pedido: '512022', cliente: 'CLIENTE DE TESTE TRÊS', vendedor: 'Vendedor A',
+    carga: '279', motorista: 'OUTRO MOTORISTA', quem: 'OUTRO MOTORISTA (app do motorista)', origem: 'app motorista', volta: true, cam: { estado: 'na_rua', km: 8.3, volta: '15:40' } },
+  { id: 'C:512030|x', cat: 'cancelamento', em: agoraIso(-30), titulo: 'Cancelamento pedido no grupo', texto: 'cliente desistiu', pedido: '512030', cliente: 'CLIENTE DE TESTE QUATRO',
+    vendedor: 'Vendedor C', quem: 'Julia Barbosa', valor: 1250, situacao: 'Cancelado no UniPlus', qualidade: 'Motivo VAGO', grau: 'amarelo' },
+  { id: 'D:T5', cat: 'defeito', em: agoraIso(-200), titulo: 'Troca por defeito', texto: '1 UN CHUVEIRO ELETRICO 220V — não esquenta', pedido: '511990', cliente: 'CLIENTE DE TESTE CINCO',
+    vendedor: 'Vendedor B', quem: 'João', fotos: [] },
+  { id: 'O:T6', cat: 'ocorrencia', em: agoraIso(-300), titulo: 'Cliente recusou a mercadoria', texto: 'telha quebrada', pedido: '511950', cliente: 'CLIENTE DE TESTE SEIS', vendedor: 'Vendedor C',
+    carga: '275', motorista: 'MOTORISTA TESTE', quem: 'Isaías', origem: 'logistica', volta: true, cam: { estado: 'chegou' },
+    resp: { st: 'conferido', texto: 'Conferido na chegada: 3 telhas quebradas no carregamento.', erro_de: 'Carregamento', por: 'Lucas Gonçalves', em: agoraIso(-240) } }];
+function agoraIso(min) { var d = new Date(Date.now() + min * 60000); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':00'; }
+var LOCAL = null;
+function get(q) {
+  if (TESTE) {
+    if (q.api === 'aud_nomes') return Promise.resolve({ ok: true, nomes: ['Lucas Gonçalves'] });
+    if (q.api === 'aud_sal') return Promise.resolve({ ok: true, nome: q.nome, tipo: 'p', sal: '00' });
+    if (q.api === 'aud_lista') {
+      var p = LOCAL ? Promise.resolve(LOCAL) : fetch('itens_teste.json?x=' + Date.now()).then(function (r) { if (!r.ok) throw 0; return r.json(); })
+        .then(function (l) { LOCAL = l; return l; }).catch(function () { LOCAL = FICT; return FICT; });
+      return p.then(function (l) { return { ok: true, lista: l, em: agoraIso(0), feitos: S.feitos }; });
+    }
+  }
+  var ac = window.AbortController ? new AbortController() : null, tm = ac ? setTimeout(function () { ac.abort(); }, 30000) : 0;
+  return fetch(API + '?' + new URLSearchParams(q).toString(), { signal: ac ? ac.signal : undefined })
+    .then(function (r) { clearTimeout(tm); return r.json(); }, function (e) { clearTimeout(tm); throw e; });
+}
+function post(o) {
+  if (TESTE) {
+    if (o.acao === 'aud_login') return Promise.resolve({ ok: true, t: 'teste', nome: o.nome });
+    if (o.acao === 'aud_foto') return new Promise(function (ok) { setTimeout(function () { ok({ ok: true, url: 'https://drive.google.com/teste', id: 'x' + Date.now() }); }, 700); });
+    return Promise.resolve({ ok: true, id: 'AU-teste' });
+  }
+  var ac = window.AbortController ? new AbortController() : null, tm = ac ? setTimeout(function () { ac.abort(); }, 45000) : 0;
+  return fetch(API, { method: 'POST', body: JSON.stringify(o), signal: ac ? ac.signal : undefined })
+    .then(function (r) { clearTimeout(tm); return r.json(); }, function (e) { clearTimeout(tm); throw e; });
+}
+function sessaoCaiu(r) { if (r && r.erro === 'sessao') { S.t = ''; localStorage.removeItem('au_t'); toast('Entre de novo.'); telaEntrar(); return true; } return false; }
+
+// ------------------------------------------------------------------ entrar (mesmo usuario e senha da Separacao)
+function hexBytes(h) { var a = new Uint8Array(h.length / 2); for (var i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
+function bytesHex(b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+function pbkdf2(senha, sal) {
+  var enc = new TextEncoder();
+  return crypto.subtle.importKey('raw', enc.encode(senha), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+    return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: hexBytes(sal), iterations: 200000, hash: 'SHA-256' }, k, 256);
+  }).then(bytesHex);
+}
+function telaEntrar() {
+  parar(); S.tela = 'entrar';
+  $('app').innerHTML = topo(false) + '<div class="wrap"><h1>Entrar</h1><p class="sub">Seu usuário e senha dos programas da loja.</p>' +
+    '<label class="lbl">Seu nome</label><select id="u" class="campo"><option value="">Carregando…</option></select>' +
+    '<label class="lbl">Senha</label><input id="s" class="campo" type="password" autocomplete="current-password">' +
+    '<button class="bt" id="be" onclick="entrar()">Entrar</button><div class="msg" id="m"></div></div>';
+  get({ api: 'aud_nomes' }).then(function (d) {
+    var ns = (d && d.nomes) || [];
+    $('u').innerHTML = '<option value="">' + (ns.length ? 'Escolha o seu nome' : 'Nenhum usuário liberado ainda') + '</option>' + ns.map(function (n) {
+      return '<option' + (n === S.nome ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
+  }).catch(function () { $('m').textContent = 'Sem internet. Tente de novo.'; });
+  $('s').addEventListener('keydown', function (e) { if (e.key === 'Enter') entrar(); });
+}
+function entrar() {
+  var nome = $('u').value, senha = $('s').value;
+  if (!nome) { $('m').textContent = 'Escolha o seu nome.'; return; }
+  if (!senha.trim()) { $('m').textContent = 'Digite a senha.'; return; }
+  $('be').disabled = true; $('m').textContent = 'Entrando…';
+  get({ api: 'aud_sal', nome: nome }).then(function (d) {
+    if (!d.ok) throw new Error('Usuário não encontrado.');
+    return pbkdf2(senha.replace(/\s+/g, ''), d.sal);
+  }).then(function (h) { return post({ acao: 'aud_login', nome: nome, h: h }); }).then(function (r) {
+    if (!r.ok) throw new Error(r.erro === 'senha' ? 'Senha errada. Esqueceu? Peça para a logística zerar.' : 'Não consegui entrar.');
+    S.t = r.t; S.nome = r.nome;
+    localStorage.setItem('au_t', r.t); localStorage.setItem('au_nome', r.nome);
+    telaLista();
+  }).catch(function (e) { $('be').disabled = false; $('m').textContent = e.message || 'Sem internet. Tente de novo.'; });
+}
+function sair() { if (!confirm('Sair do app?')) return; localStorage.removeItem('au_t'); S.t = ''; telaEntrar(); }
+
+// ------------------------------------------------------------------ lista (atualiza sozinha a cada 10 s)
+function parar() { if (S.timer) { clearTimeout(S.timer); S.timer = null; } }
+function resp(it) { return it.resp || (S.feitos[it.id] ? { st: S.feitos[it.id].st, texto: S.feitos[it.id].texto, por: S.feitos[it.id].quem, em: S.feitos[it.id].em } : null); }
+function chegando() {
+  return S.lista.filter(function (it) { var c = it.cam || {}; return !resp(it) && (c.estado === 'chegando' || c.estado === 'na_loja'); });
+}
+function atualizar() {
+  parar();
+  if (!S.t) return;
+  get({ api: 'aud_lista', t: S.t }).then(function (d) {
+    if (sessaoCaiu(d)) return;
+    if (!d.ok) throw new Error();
+    var agora = Date.now(), prim = !Object.keys(S.vistos).length, novo = false, cheg = false;
+    (d.lista || []).forEach(function (it) {
+      if (!S.vistos[it.id]) { S.vistos[it.id] = prim ? 1 : agora; if (!prim && !it.resp) novo = true; }
+      var c = it.cam || {};
+      if ((c.estado === 'chegando' || c.estado === 'na_loja') && !it.resp && !S.cheg[it.id]) { S.cheg[it.id] = agora; cheg = true; }
+    });
+    Object.keys(S.vistos).forEach(function (k) { if (agora - S.vistos[k] > 10 * 86400000) delete S.vistos[k]; });
+    Object.keys(S.cheg).forEach(function (k) { if (agora - S.cheg[k] > 3 * 86400000) delete S.cheg[k]; });
+    // o que este celular gravou e a Logistica ainda nao leu continua "feito" (some dos pendentes na hora)
+    var fe = d.feitos || {}; Object.keys(S.feitos).forEach(function (k) { if (!fe[k] && agora - new Date(S.feitos[k].em).getTime() < 600000) fe[k] = S.feitos[k]; });
+    S.lista = d.lista || []; S.feitos = fe; S.em = d.em || ''; S.ultOk = agora;
+    localStorage.setItem('au_lista', JSON.stringify(S.lista)); localStorage.setItem('au_feitos', JSON.stringify(S.feitos));
+    localStorage.setItem('au_vistos', JSON.stringify(S.vistos)); localStorage.setItem('au_cheg', JSON.stringify(S.cheg));
+    if (cheg) alarme(); else if (novo) novoSom();
+    if (S.tela === 'lista') desenhar();
+  }).catch(function () { if (S.tela === 'lista') desenhar(); })
+    .then(function () { if (S.tela === 'lista') S.timer = setTimeout(atualizar, document.hidden ? 20000 : 10000); });
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden && S.tela === 'lista') atualizar(); });
+function telaLista() {
+  S.tela = 'lista'; S.it = null; window.scrollTo(0, 0);
+  $('app').innerHTML = topo(true) + '<div class="wrap"><h1>Olá, ' + esc(cap(S.nome).split(' ')[0]) + '</h1>' +
+    '<div id="ch"></div><div class="modos"><button class="md" id="mp" onclick="S.modo=\'pend\';desenhar()"></button>' +
+    '<button class="md" id="mf" onclick="S.modo=\'feit\';desenhar()"></button></div><div class="chips" id="cps"></div>' +
+    '<input id="bu" class="campo" inputmode="search" autocomplete="off" placeholder="Buscar pedido, cliente, motorista ou vendedor" value="' + esc(S.busca) + '" oninput="S.busca=this.value;desenhar()">' +
+    '<div id="lst"></div></div>';
+  desenhar(); atualizar();
+}
+function desenhar() {
+  var el = $('lst'); if (!el) return;
+  var ch = chegando();
+  $('ch').innerHTML = ch.length ? '<div class="cheg"><div class="t">CAMINHÃO CHEGANDO COM OCORRÊNCIA</div>' + ch.map(function (it) {
+    var c = it.cam || {};
+    return '<div class="c" onclick="abrir(\'' + esc(it.id) + '\')"><div class="f"><b>' + esc(cap(it.motorista) || 'Motorista') + '</b>' + (it.carga ? ' · carga ' + esc(it.carga) : '') +
+      '<div class="d">' + (c.estado === 'na_loja' ? 'Já está na loja' : 'A ' + String(c.km).replace('.', ',') + ' km da loja') + ' · ' + esc(it.titulo) + ' · pedido ' + esc(it.pedido) + '</div></div>' +
+      '<div class="ir">Conferir</div></div>'; }).join('') + '</div>' : '';
+  var pend = S.lista.filter(function (it) { return !resp(it); }), feit = S.lista.filter(function (it) { return resp(it); });
+  $('mp').textContent = 'Pendentes (' + pend.length + ')'; $('mf').textContent = 'Feitos (' + feit.length + ')';
+  $('mp').className = 'md' + (S.modo === 'pend' ? ' on' : ''); $('mf').className = 'md' + (S.modo === 'feit' ? ' on' : '');
+  var base = S.modo === 'pend' ? pend : feit;
+  var cats = [['', 'Todos'], ['ocorrencia', 'Ocorrências'], ['cancelamento', 'Cancelamentos'], ['defeito', 'Defeitos']];
+  $('cps').innerHTML = cats.map(function (c) {
+    var n = base.filter(function (it) { return !c[0] || it.cat === c[0]; }).length;
+    return '<button class="chip' + (S.cat === c[0] ? ' on' : '') + '" onclick="S.cat=\'' + c[0] + '\';desenhar()">' + c[1] + ' (' + n + ')</button>'; }).join('');
+  var b = S.busca.trim().toUpperCase();
+  var ls = base.filter(function (it) {
+    return (!S.cat || it.cat === S.cat) && (!b || [it.pedido, it.cliente, it.motorista, it.vendedor, it.quem, it.titulo, it.texto, it.carga].join(' ').toUpperCase().indexOf(b) >= 0);
+  });
+  var vivo = Date.now() - S.ultOk < 40000;
+  var emD = S.em ? new Date(String(S.em).replace(' ', 'T')) : null, parada = vivo && emD && !isNaN(emD) && Date.now() - emD.getTime() > 180000;
+  el.innerHTML = '<div class="estado"><span class="' + (vivo && !parada ? 'vivo' : 'parado') + '">' + (!vivo ? 'Sem conexão · tentando de novo' : parada ? 'Lista parada (servidor da loja)' : 'Ao vivo') +
+    '</span><span>' + (S.em ? 'atualizado às ' + esc(String(S.em).slice(11, 16)) : '') + '</span></div>' +
+    '<div class="cartao" style="padding:4px 14px">' + (ls.length ? ls.map(linha).join('') :
+      '<div class="vazio">' + (b ? 'Nada com essa busca.' : S.modo === 'pend' ? 'Nada pendente. Tudo em dia.' : 'Nada feito nos últimos 3 dias.') + '</div>') + '</div>';
+}
+function linha(it) {
+  var c = CAT[it.cat] || ['', 'oc'], r = resp(it), cam = it.cam || {}, nv = !r && Date.now() - (S.vistos[it.id] || 0) < 300000;
+  var l2 = (it.pedido ? 'Pedido ' + esc(it.pedido) : '') + (it.cliente ? ' · ' + esc(it.cliente) : '');
+  var tags = '<span class="tag ' + c[1] + '">' + c[0] + '</span>' + (nv ? '<span class="tag novo">NOVO</span>' : '') +
+    (r ? '<span class="tag ' + (r.st === 'nao_validado' ? 'no' : 'ok') + '">' + esc(EST[r.st] || r.st) + '</span>' : '') +
+    (!r && it.volta && it.carga ? '<span class="tag de">' + (cam.estado === 'chegando' ? 'CHEGANDO' : cam.estado === 'na_loja' ? 'NA LOJA' : cam.estado === 'chegou' ? 'CAMINHÃO VOLTOU' : 'CONFERIR NA CHEGADA') + '</span>' : '') +
+    (it.grau === 'amarelo' ? '<span class="tag ca">' + esc(String(it.qualidade || '').toUpperCase()) + '</span>' : '');
+  return '<div class="item" onclick="abrir(\'' + esc(it.id) + '\')"><div class="l1"><div class="ti">' + esc(it.titulo) + '</div><div class="hr">' + esc(hoje(it.em) ? String(it.em).slice(11, 16) : dm(it.em)) + '</div></div>' +
+    (l2 ? '<div class="l2">' + l2 + '</div>' : '') + '<div class="tx">' + esc(it.texto) + '</div>' + tags + '</div>';
+}
+
+// ------------------------------------------------------------------ um item: detalhes + resposta
+function abrir(id) {
+  var it = S.lista.filter(function (x) { return x.id === id; })[0]; if (!it) return;
+  parar(); S.tela = 'item'; S.it = it;
+  if (!S.R || S.R.id !== id) S.R = { id: id, st: '', texto: '', erro_de: '', fotos: [] };
+  telaItem(); window.scrollTo(0, 0);
+}
+function opcoes(it) {
+  if (it.cat === 'defeito') return [['validado', 'Validado'], ['nao_validado', 'Não validado']];
+  if (it.cat === 'ocorrencia' && it.volta && it.carga) return [['conferido', 'Conferi o caminhão'], ['investigado', 'Investiguei']];
+  return [['investigado', 'Investiguei']];
+}
+function telaItem() {
+  var it = S.it, R = S.R, c = CAT[it.cat] || ['', 'oc'], r = resp(it), cam = it.cam || {}, ops = opcoes(it);
+  if (!R.st && ops.length === 1) R.st = ops[0][0];
+  var h = topo(true, 'telaLista()') + '<div class="wrap">' +
+    '<div class="cartao cab"><span class="tag ' + c[1] + '" style="margin:0 0 6px">' + c[0] + '</span><div class="n">' + esc(it.titulo) + '</div>' +
+    (it.pedido ? '<div class="cl">Pedido ' + esc(it.pedido) + (it.cliente ? ' · ' + esc(it.cliente) : '') + '</div>' : '') +
+    (it.vendedor ? '<div class="l">Vendedor · ' + esc(it.vendedor) + '</div>' : '') +
+    (it.carga ? '<div class="l">Carga ' + esc(it.carga) + (it.motorista ? ' · ' + esc(cap(it.motorista)) : '') + '</div>' : '') +
+    (it.valor ? '<div class="l">Valor · ' + br(it.valor) + (it.situacao ? ' · ' + esc(it.situacao) : '') + '</div>' : '') +
+    '<div class="l">' + (it.cat === 'cancelamento' ? 'Pedido no grupo por ' : it.cat === 'defeito' ? 'Troca feita por ' : 'Aberta por ') + esc(it.quem || '—') + ' · ' + esc(dm(it.em)) + '</div></div>' +
+    (it.volta && it.carga && !r ? '<div class="cheg" style="margin-top:0"><div class="t">' + (cam.estado === 'chegando' ? 'CAMINHÃO CHEGANDO · ' + String(cam.km).replace('.', ',') + ' KM' :
+      cam.estado === 'na_loja' ? 'CAMINHÃO NA LOJA' : cam.estado === 'chegou' ? 'O CAMINHÃO JÁ VOLTOU' : 'CONFERIR O CAMINHÃO NA CHEGADA') + '</div>' +
+      '<div style="font-size:14px;margin-top:4px">' + (cam.estado === 'na_rua' ? 'Ainda na rua' + (cam.km ? ' (a ' + String(cam.km).replace('.', ',') + ' km)' : '') + (cam.volta ? ' · volta prevista ' + esc(cam.volta) : '') + '. O app avisa quando estiver a 2 km. ' : '') +
+      'Confira o que voltou e o que faltou antes de descarregar.</div></div>' : '') +
+    '<div class="rot">' + (it.cat === 'cancelamento' ? 'Motivo no grupo' : it.cat === 'defeito' ? 'Produto e motivo' : 'O que aconteceu') + '</div>' +
+    '<div class="cartao"><div class="txt">' + esc(it.texto) + '</div>' + (it.grau === 'amarelo' ? '<div class="fazer" style="background:var(--amc);color:var(--am)">' + esc(it.qualidade) + ': investigar o motivo real com quem pediu.</div>' : '') +
+    (it.fazer ? '<div class="fazer"><b>O que deve ser feito:</b> ' + esc(it.fazer) + '</div>' : '') +
+    ((it.fotos || []).length ? '<div style="margin-top:8px">' + it.fotos.map(function (u, k) { return '<a class="lnk" target="_blank" href="' + esc(u) + '">Ver foto ' + (k + 1) + '</a>'; }).join('') + '</div>' : '') + '</div>';
+  if (r) {
+    h += '<div class="reg"><b>' + esc(EST[r.st] || r.st) + '</b> por ' + esc(cap(r.por)) + ' · ' + esc(dm(String(r.em).replace('T', ' '))) + (r.erro_de ? '<br>Erro de: ' + esc(r.erro_de) : '') +
+      '<br>' + esc(r.texto) + ((r.fotos || []).length ? '<br>' + r.fotos.map(function (f, k) { return '<a class="lnk" target="_blank" href="' + esc(f.url) + '">Foto ' + (k + 1) + '</a>'; }).join('') : '') + '</div>' +
+      '<p class="sub">Gravar de novo substitui a resposta.</p>';
+  }
+  h += '<div class="rot">Sua conferência</div>' +
+    (ops.length > 1 ? '<div class="opc">' + ops.map(function (o) { return '<button class="op' + (R.st === o[0] ? ' on' + (o[0] === 'nao_validado' ? '' : ' vd') : '') + '" onclick="S.R.st=\'' + o[0] + '\';redesenha()">' + o[1] + '</button>'; }).join('') + '</div>' : '') +
+    '<label class="lbl">De quem foi o erro</label><div class="opc">' + ERRO_DE.map(function (e) {
+      return '<button class="op peq' + (R.erro_de === e ? ' on' : '') + '" onclick="S.R.erro_de=\'' + e + '\';redesenha()">' + e + '</button>'; }).join('') + '</div>' +
+    '<label class="lbl">' + (R.st === 'nao_validado' ? 'O que estava errado na troca' : 'O que você conferiu e achou') + '</label>' +
+    '<textarea id="tx" class="campo" oninput="S.R.texto=this.value;marcar()">' + esc(R.texto) + '</textarea>' +
+    '<div class="rot">Fotos (se precisar)</div><div class="fotos">' + R.fotos.map(function (x, k) {
+      return '<div class="ft' + (x.erro ? ' er' : '') + '" style="background-image:url(' + x.mini + ')"' + (x.erro ? ' onclick="reenviar(' + k + ')"' : '') + '>' +
+        (x.url ? '<span class="st okf">✓ enviada</span>' : x.erro ? '<span class="st">não foi · toque</span>' : '<span class="st">enviando…</span>') +
+        '<span class="x" onclick="event.stopPropagation();tirarFoto(' + k + ')">×</span></div>'; }).join('') +
+    '<div class="ft add" onclick="foto()"><b>+</b>Foto</div></div><div class="msg" id="m"></div></div>' +
+    '<div class="barra"><div class="in"><button class="bt vd" id="bg" onclick="gravar()">Gravar</button></div></div>';
+  $('app').innerHTML = h; marcar();
+}
+function redesenha() { if (S.tela === 'item') { var y = window.scrollY; telaItem(); window.scrollTo(0, y); } }
+function falta() {
+  var R = S.R;
+  if (!R.st) return 'Escolha o resultado';
+  if (!R.erro_de) return 'Escolha de quem foi o erro';
+  if (String(R.texto).trim().length < 3) return 'Escreva o que você achou';
+  if (R.fotos.some(function (x) { return x.erro; })) return 'A foto não foi: toque nela para reenviar';
+  if (R.fotos.some(function (x) { return !x.url; })) return 'Esperando a foto subir…';
+  return '';
+}
+function marcar() { var b = $('bg'); if (!b) return; var f = falta(); b.textContent = f || 'Gravar'; b.disabled = !!f; }
+function gravar(tent) {
+  var f = falta(); if (f) { toast(f); return; }
+  var it = S.it, R = S.R; tent = tent || 1;
+  $('bg').disabled = true; $('bg').textContent = tent > 1 ? 'Gravando… (tentando de novo)' : 'Gravando…';
+  var dados = { item: it.id, st: R.st, erro_de: R.erro_de, texto: String(R.texto).trim(), pedido: it.pedido,
+    fotos: R.fotos.map(function (x) { return { url: x.url, id: x.id }; }), em: new Date().toISOString() };
+  post({ acao: 'aud_gravar', t: S.t, dados: dados }).then(function (r) {
+    if (sessaoCaiu(r)) return;
+    if (!r.ok) { var e = new Error(r.erro === 'texto' ? 'Escreva o que você achou.' : 'Não gravou. Tente de novo.'); e.resp = 1; throw e; }
+    S.feitos[it.id] = { st: R.st, em: new Date().toISOString(), quem: S.nome, texto: dados.texto };
+    localStorage.setItem('au_feitos', JSON.stringify(S.feitos)); okSom(); S.R = null; S.tela = 'feito';
+    $('app').innerHTML = topo(true) + '<div class="wrap"><div class="feito"><div class="ok">✓</div><h1>' + esc(EST[dados.st]) + '</h1>' +
+      '<p class="sub">' + esc(it.titulo) + (it.pedido ? ' · pedido ' + esc(it.pedido) : '') + '. Fica registrado na auditoria.</p></div>' +
+      '<button class="bt" onclick="telaLista()">Voltar para a lista</button></div>';
+    window.scrollTo(0, 0);
+    setTimeout(function () { if (S.tela === 'feito') telaLista(); }, 2500);
+  }).catch(function (e) {
+    if (!e.resp && tent < 3 && S.tela === 'item') { setTimeout(function () { if (S.tela === 'item') gravar(tent + 1); }, tent * 2500); return; }
+    erroSom(); marcar(); toast(e.resp ? e.message : 'A internet falhou: não gravou. Toque em Gravar de novo.');
+  });
+}
+
+// ------------------------------------------------------------------ fotos
+function tirarFoto(k) { if (!confirm('Tirar esta foto?')) return; S.R.fotos.splice(k, 1); redesenha(); }
+function foto() {
+  var inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
+  inp.onchange = function () { [].forEach.call(inp.files || [], enviarFoto); };
+  inp.click();
+}
+function reduzirFoto(arq) {
+  return new Promise(function (ok, erro) {
+    var url = URL.createObjectURL(arq), im = new Image();
+    im.onload = function () {
+      try {
+        var z = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.round(im.width * z); c.height = Math.round(im.height * z);
+        var g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        var m = document.createElement('canvas'), zm = 220 / Math.max(c.width, c.height);
+        m.width = Math.round(c.width * zm); m.height = Math.round(c.height * zm); m.getContext('2d').drawImage(c, 0, 0, m.width, m.height);
+        ok([c.toDataURL('image/jpeg', 0.85), m.toDataURL('image/jpeg', 0.6)]);
+      } catch (e) { erro(e); }
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); erro(); };
+    im.src = url;
+  });
+}
+function enviarFoto(arq) {
+  var R = S.R, it = S.it, reg = { mini: '', url: '', id: '', img: '', tent: 0, erro: false };
+  R.fotos.push(reg); redesenha();
+  reduzirFoto(arq).then(function (r) { reg.img = r[0].split(',')[1]; reg.mini = r[1]; subirFoto(R, it, reg); })
+    .catch(function () { erroSom(); toast('Não consegui abrir a foto. Tire de novo.'); var k = R.fotos.indexOf(reg); if (k >= 0) R.fotos.splice(k, 1); redesenha(); });
+}
+function subirFoto(R, it, reg) {
+  reg.tent += 1; reg.erro = false; redesenha();
+  post({ acao: 'aud_foto', t: S.t, item: it.id, pedido: it.pedido, img: reg.img, n: R.fotos.indexOf(reg) + 1 }).then(function (r) {
+    if (sessaoCaiu(r)) return;
+    if (!r || !r.ok) throw new Error();
+    reg.url = r.url; reg.id = r.id; reg.img = ''; okSom(); redesenha();
+  }).catch(function () {
+    if (R.fotos.indexOf(reg) < 0) return;
+    if (reg.tent < 3) { setTimeout(function () { subirFoto(R, it, reg); }, reg.tent * 2500); return; }
+    reg.erro = true; erroSom(); toast('A internet falhou: toque na foto para reenviar.'); redesenha();
+  });
+}
+function reenviar(k) { var R = S.R, x = R && R.fotos[k]; if (x && x.erro && x.img) { x.tent = 0; subirFoto(R, S.it, x); } }
+
+// ------------------------------------------------------------------ sons
+var AC = null;
+function somLiberar() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) {} }
+function bipe(notas) {
+  somLiberar(); if (!AC) return;
+  notas.forEach(function (n) {
+    var o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = n[0]; o.connect(g); g.connect(AC.destination);
+    g.gain.setValueAtTime(0.3, AC.currentTime + n[1]); g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + n[1] + n[2]);
+    o.start(AC.currentTime + n[1]); o.stop(AC.currentTime + n[1] + n[2] + 0.01);
+  });
+}
+function okSom() { bipe([[1200, 0, 0.12]]); try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) {} }
+function novoSom() { bipe([[990, 0, 0.15], [1320, 0.2, 0.2]]); try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {} }
+function alarme() { bipe([[880, 0, 0.2], [1320, 0.25, 0.2], [880, 0.5, 0.2], [1320, 0.75, 0.3], [880, 1.2, 0.2], [1320, 1.45, 0.3]]); try { if (navigator.vibrate) navigator.vibrate([500, 150, 500, 150, 500]); } catch (e) {} }
+function erroSom() { bipe([[220, 0, 0.25], [180, 0.3, 0.35]]); try { if (navigator.vibrate) navigator.vibrate([400, 120, 400]); } catch (e) {} }
+document.addEventListener('click', somLiberar, { once: true });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+// a cada mudanca na pagina: trocar VERSAO_PAGINA (o celular se atualiza sozinho ao voltar para a lista)
+var VERSAO_PAGINA = '2026-12-12a';
+function conferirVersao() {
+  if (TESTE || (S.tela && S.tela !== 'lista' && S.tela !== 'entrar')) return;
+  fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+    var m = /VERSAO_PAGINA = '([^']+)'/.exec(t);
+    if (m && m[1] !== VERSAO_PAGINA) location.replace(location.pathname + '?v=' + m[1]);
+  }).catch(function () {});
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) conferirVersao(); });
+setInterval(conferirVersao, 300000);
+if (TESTE && !S.t) { S.t = 'teste'; S.nome = 'Lucas Gonçalves'; }
+S.t ? telaLista() : telaEntrar();
+</script>
+</body>
+</html>
