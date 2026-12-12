@@ -113,7 +113,19 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 .canc .cp b { color:#b42318; }
 .canc .cp ul { margin:6px 0 0; padding-left:18px; color:#444; font-size:14px; }
 .canc button { margin-top:10px; width:100%; border:0; border-radius:10px; padding:12px; font-size:16px; font-weight:700; background:#b42318; color:#fff; }
-#cancov { position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:60; overflow:auto; padding:16px; }
+/* Luiz, 12/12: aviso de cancelado comeca do meio da tela para baixo e sobe rolando; o X fica preso em cima do
+   primeiro cartao que aparece (vai trocando conforme rola) - nunca some atras da barra do celular */
+#cancov { position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,.55); z-index:60; overflow-y:auto;
+  -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:0 12px; }
+#cancov .vao { height:48vh; }
+#cancov .canc { margin:0 0 calc(24px + env(safe-area-inset-bottom)); border-radius:20px; padding:0 14px 16px; }
+#cancov .canc h2 { padding-top:14px; }
+#cancov .barx { position:-webkit-sticky; position:sticky; top:0; z-index:2; margin:0 -14px; padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+  background:#b42318; border-radius:20px 20px 0 0; display:flex; align-items:center; gap:10px; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+#cancov .barx .bt1 { flex:1; font-weight:700; font-size:16px; line-height:1.25; }
+#cancov .barx .bt1 small { display:block; font-weight:400; font-size:13px; opacity:.9; }
+#cancov .barx .xis { flex:0 0 auto; width:48px; height:48px; margin:0; padding:0; border-radius:50%; background:#fff; color:#b42318;
+  font-size:26px; font-weight:800; line-height:48px; }
 .naolib { margin-top:10px; padding:10px 12px; border-radius:10px; background:#fde8e7; color:#b42318; font-weight:700; font-size:15px; }
 .naolib span { font-weight:500; font-size:14px; }
 .info { font-size:14px; color:var(--tx); background:#FFF8D6; border-radius:8px; padding:4px 8px; margin-top:5px; }
@@ -412,13 +424,15 @@ function telaInicio() {
   salvar();
 }
 // ------------------------------------------------------------------ Luiz, 10/12: PEDIDO CANCELADO
-function cancHtml(lista) {
+function cancHtml(lista, flutuante) {
   if (!lista.length) return '';
-  return '<div class="canc"><h2>❌ PEDIDO CANCELADO' + (lista.length > 1 ? ' (' + lista.length + ')' : '') + '</h2>' +
+  return '<div class="canc">' +
+    (flutuante ? '<div class="barx"><div class="bt1" id="cancx_t"></div><button class="xis" onclick="fecharCancTopo()" aria-label="Fechar">✕</button></div>' : '') +
+    '<h2>❌ PEDIDO CANCELADO' + (lista.length > 1 ? ' (' + lista.length + ')' : '') + '</h2>' +
     '<div>Não separe. Se já separou, devolva a mercadoria para o lugar.</div>' +
     lista.map(function (p) {
       var js = p.ja_separado || [];
-      return '<div class="cp"><b>Pedido ' + esc(p.numero) + '</b> · ' + esc(p.cliente) +
+      return '<div class="cp" data-n="' + esc(p.numero) + '"><b>Pedido ' + esc(p.numero) + '</b> · ' + esc(p.cliente) +
         (p.vendedor ? '<br>Vendedor · ' + esc(primeiro(p.vendedor)) : '') +
         (js.length ? '<br><b>Já tinha sido separado (' + esc(js.join(', ')) + '): devolva para o lugar.</b>' : '') +
         '<ul>' + (p.itens || []).map(function (i) { return '<li>' + esc(i.q + ' ' + i.u + ' ' + i.n) + ' <i>(' + esc(i.local) + ')</i></li>'; }).join('') + '</ul>' +
@@ -427,17 +441,44 @@ function cancHtml(lista) {
 }
 function alarmeCancelado(lista) {
   tocar(); setTimeout(tocar, 700); setTimeout(erroSom, 1400);
-  var o = $('cancov'); if (!o) { o = document.createElement('div'); o.id = 'cancov'; document.body.appendChild(o); }
-  o.innerHTML = cancHtml(S.cancs);
-  if (!S.cancs.length) o.remove();
+  mostrarCancov(true);
+}
+// Luiz, 12/12: o aviso abre do meio para baixo (rola para cima). O X fica preso no alto e vale para o cartao que
+// esta em cima naquele momento: tocou, da Ciente nesse pedido e passa para o proximo.
+function mostrarCancov(doMeio) {
+  var o = $('cancov');
+  if (!S.cancs.length) { if (o) o.remove(); return; }
+  var novo = !o;
+  if (novo) { o = document.createElement('div'); o.id = 'cancov'; document.body.appendChild(o); o.addEventListener('scroll', atualizarCancX, { passive: true }); }
+  var y = o.scrollTop;
+  o.innerHTML = '<div class="vao"></div>' + cancHtml(S.cancs, true);
+  o.scrollTop = (novo || doMeio) ? 0 : y;
+  atualizarCancX();
+}
+function cancTopo() {
+  var o = $('cancov'); if (!o) return null;
+  var bar = o.querySelector('.barx'), lim = bar ? bar.getBoundingClientRect().bottom : 0;
+  var cs = o.querySelectorAll('.cp');
+  for (var i = 0; i < cs.length; i++) if (cs[i].getBoundingClientRect().bottom > lim + 8) return cs[i];
+  return cs.length ? cs[cs.length - 1] : null;
+}
+function atualizarCancX() {
+  var t = $('cancx_t'), c = cancTopo(); if (!t) return;
+  var p = c && S.cancs.filter(function (x) { return x.numero === c.getAttribute('data-n'); })[0];
+  t.innerHTML = p ? 'Pedido ' + esc(p.numero) + ' cancelado<small>Toque no ✕ para dar Ciente' + (S.cancs.length > 1 ? ' (faltam ' + S.cancs.length + ')' : '') + '</small>' : '';
+}
+function fecharCancTopo() {
+  var c = cancTopo(); if (c) cienteCanc(c.getAttribute('data-n'));
 }
 function cienteCanc(n) {
   S.cancs.forEach(function (p) { if (p.numero === n) S.cientes[p.numero + '|' + (p.cancelou_em || '')] = 1; });
   S.cancs = S.cancs.filter(function (p) { return p.numero !== n; });
   salvar();
-  var o = $('cancov'); if (o) { if (S.cancs.length) o.innerHTML = cancHtml(S.cancs); else o.remove(); }
-  if (S.tela === 'inicio') telaInicio(); else if (S.tela === 'lista') telaLista(); else if (S.tela === 'roms') telaRoms();
-  else if (S.tela === 'manifesto') telaManifesto();
+  if ($('cancov')) mostrarCancov(false);
+  try {
+    if (S.tela === 'inicio') telaInicio(); else if (S.tela === 'lista') telaLista(); else if (S.tela === 'roms') telaRoms();
+    else if (S.tela === 'manifesto') telaManifesto();
+  } catch (e) {}
 }
 function abrirRoms() { telaRoms(); window.scrollTo(0, 0); }
 function telaRoms() {
@@ -915,10 +956,10 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 10/12: o celular que deixa o app aberto ficava com a versao antiga. Ao abrir, ao voltar para o app e a cada
 // 5 min confere na internet se tem versao nova e recarrega sozinho (nunca no meio de uma separacao).
-var VERSAO_PAGINA = '2026-12-11a';
+var VERSAO_PAGINA = '2026-12-12a';
 function conferirVersao() {
   if (TESTE || (S.tela && ['inicio', 'roms', 'lista'].indexOf(S.tela) < 0)) return;
-  if (document.getElementById('cancov')) return;           // aviso de cancelado aberto: espera o Ciente
+  // 12/12: com o aviso de cancelado aberto tambem atualiza (o que nao teve Ciente volta a aparecer depois)
   fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
     var m = /VERSAO_PAGINA = '([^']+)'/.exec(t);
     if (m && m[1] !== VERSAO_PAGINA) location.replace(location.pathname + '?v=' + m[1]);
