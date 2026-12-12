@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#CC0A1E">
+<meta name="robots" content="noindex">
+<title>Motoristas · Comercial Barbosa</title>
+<!-- Luiz, 12/12/2026: "uma versao em rede do motorista, sem ser so o aplicativo de baixar no celular, para mim poder
+     ter aqui" - SO PARA VER: escolhe o motorista e ve o que ele ve no app (rota do dia, entregas, check-in/out,
+     pagamento, ocorrencias, velocidade). Nao grava nada. Mesmo login e mesmos dados do app da Frota (frota_dados). -->
+<style>
+:root { --vm:#CC0A1E; --vmc:#FDECEE; --vd:#0F7B45; --vdc:#E8F5EE; --az:#1D4E89; --azc:#EAF1FA;
+        --lj:#B45309; --ljc:#FEF3E7; --tx:#1F2328; --cz:#6E7781; --cf:#F4F5F7; --ln:#E6E8EB; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body { margin:0; background:#F4F5F7; color:var(--tx); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; }
+button { font:inherit; border:0; cursor:pointer; }
+.topo { background:var(--vm); color:#fff; padding:calc(40px + env(safe-area-inset-top)) 18px 16px; position:relative; text-align:center; }
+.topo img { height:58px; max-width:80%; display:block; margin:0 auto 6px; }
+.topo .app { font-size:15px; letter-spacing:4px; font-weight:800; }
+.topo .sair, .topo .rec { position:absolute; top:calc(10px + env(safe-area-inset-top)); background:rgba(255,255,255,.16); color:#fff;
+             border-radius:20px; padding:6px 12px; font-size:13px; }
+.topo .sair { right:12px; } .topo .rec { left:12px; }
+.barra { background:var(--vm); color:#fff; padding:calc(10px + env(safe-area-inset-top)) 12px 12px; display:flex; align-items:center; gap:10px; position:sticky; top:0; z-index:5; }
+.barra button { background:rgba(255,255,255,.16); color:#fff; border-radius:20px; padding:6px 12px; font-size:14px; }
+.barra .tt { font-weight:700; font-size:17px; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.barra .tt small { display:block; font-weight:400; font-size:12px; opacity:.9; }
+.wrap { padding:14px 14px 30px; max-width:560px; margin:0 auto; }
+h1 { font-size:22px; margin:4px 0 2px; }
+.sub { color:var(--cz); font-size:14px; margin:0 0 12px; }
+.campo { display:block; width:100%; font-size:17px; padding:13px 14px; border-radius:12px; border:0; background:#fff; margin:6px 0 14px; color:var(--tx); }
+.lbl { font-size:13px; color:var(--cz); }
+.bt { display:block; width:100%; background:var(--vm); color:#fff; font-size:17px; font-weight:600; padding:15px; border-radius:14px; }
+.bt[disabled] { opacity:.45; }
+.msg { color:var(--vm); font-size:14px; min-height:18px; margin:8px 2px; }
+.rot { font-size:12px; color:var(--cz); letter-spacing:.6px; font-weight:600; text-transform:uppercase; margin:18px 4px 8px; }
+.carreg, .vazio { text-align:center; color:var(--cz); padding:30px 10px; font-size:15px; }
+.card { background:#fff; border-radius:16px; padding:14px 16px; margin-bottom:10px; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+.card.tq { cursor:pointer; }
+.l1 { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+.nm { font-weight:700; font-size:17px; } .pl { color:var(--cz); font-size:13px; font-weight:600; }
+.mo { font-size:14px; color:var(--cz); margin-top:3px; }
+.sit { font-size:12px; font-weight:700; padding:4px 9px; border-radius:20px; white-space:nowrap; background:var(--cf); color:var(--cz); }
+.sit.az { background:var(--azc); color:var(--az); } .sit.vd { background:var(--vdc); color:var(--vd); }
+.sit.lj { background:var(--ljc); color:var(--lj); } .sit.vm { background:var(--vmc); color:var(--vm); }
+.prog { height:6px; border-radius:6px; background:var(--cf); margin:12px 0 6px; overflow:hidden; }
+.prog i { display:block; height:100%; background:var(--vd); border-radius:6px; }
+.lin { font-size:14px; color:var(--tx); }
+.aviso { border-radius:12px; padding:10px 12px; font-size:14px; margin:8px 0 0; }
+.aviso.vm { background:var(--vmc); color:var(--vm); font-weight:600; } .aviso.vd { background:var(--vdc); color:var(--vd); font-weight:600; }
+.aviso.lj { background:var(--ljc); color:var(--lj); } .aviso.az { background:var(--azc); color:var(--az); }
+.so { background:#FFF8D6; color:#6B5200; text-align:center; font-size:13px; padding:7px 10px; }
+.etapas { display:flex; gap:6px; margin-top:10px; }
+.etapa { flex:1; text-align:center; font-size:12px; padding:8px 4px; border-radius:10px; background:var(--cf); color:var(--cz); font-weight:600; }
+.etapa.ok { background:var(--vdc); color:var(--vd); } .etapa.ag { background:var(--azc); color:var(--az); }
+.prox { border:2px solid var(--vm); }
+.prox .tag { font-size:12px; font-weight:800; letter-spacing:1px; color:var(--vm); text-transform:uppercase; }
+.ent { display:flex; gap:12px; align-items:flex-start; }
+.ord { flex:none; width:30px; height:30px; border-radius:50%; background:var(--azc); color:var(--az); font-weight:700; font-size:14px;
+       display:flex; align-items:center; justify-content:center; }
+.ord.ok { background:var(--vd); color:#fff; } .ord.vm { background:var(--vm); color:#fff; }
+.ent .cx { flex:1; min-width:0; }
+.ent .c { font-weight:600; font-size:15px; } .ent .d { color:var(--cz); font-size:13px; margin-top:2px; }
+.ent .h { font-size:13px; margin-top:4px; }
+.pag { font-size:14px; margin-top:6px; font-weight:600; color:var(--vd); } .pag.nao { color:var(--vm); }
+.acoes { display:flex; gap:8px; margin-top:10px; }
+.acoes a { flex:1; text-align:center; text-decoration:none; padding:11px 8px; border-radius:12px; font-weight:600; font-size:14px; background:var(--cf); color:var(--tx); }
+.item { padding:10px 0; border-top:1px solid var(--ln); font-size:14px; }
+.item:first-child { border-top:0; }
+.item .a { display:flex; justify-content:space-between; gap:10px; } .item .b { font-weight:600; } .item .d { color:var(--cz); font-size:13px; margin-top:2px; }
+.pit { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-top:1px solid var(--ln); font-size:15px; }
+.pit .k { color:var(--cz); font-size:12px; margin-top:2px; } .pit .q { font-weight:700; white-space:nowrap; }
+.pb { color:var(--vm); font-size:14px; margin-top:4px; }
+.hora { text-align:center; color:var(--cz); font-size:12px; margin:14px 0 6px; }
+.camada { position:fixed; inset:0; background:#F4F5F7; z-index:20; overflow-y:auto; }
+</style>
+</head>
+<body>
+<div id="app"><div class="carreg">Carregando…</div></div>
+<script>
+var VERSAO_PAGINA = '2026-12-12a';
+var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIMMUMgVPXfPpQd_RYVJ8ig-BKM8I3RWjIa5lWVI/exec';
+var TESTE = /[?&#]teste/.test(location.href);     // ?teste = dados de exemplo (teste_dados.json ao lado), nada vai a nuvem
+// o mesmo login do app da Frota (mesmo endereco: quem ja entrou na Frota ja entra aqui)
+var S = { t: localStorage.getItem('fro_t') || '', nome: localStorage.getItem('fro_nome') || '', dados: null, mot: '', ped: '', timer: null };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function $(id) { return document.getElementById(id); }
+function rs(v) { return 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function n0(v) { return Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 }); }
+function cap(n) { return String(n || '').toLowerCase().replace(/(^|\s)\S/g, function (x) { return x.toUpperCase(); }); }
+function hm(s) { s = String(s || ''); return s.length >= 16 ? s.slice(11, 16) : s; }
+function hmIso(s) { if (!s) return ''; var d = new Date(s); return isNaN(d) ? hm(s) : ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+function get(q) {
+  if (TESTE) {
+    if (q.api === 'frota_nomes') return Promise.resolve({ ok: true, nomes: ['Luiz'] });
+    if (q.api === 'frota_sal') return Promise.resolve({ ok: true, sal: '00' });
+    return fetch('teste_dados.json').then(function (r) { return r.json(); }).then(function (d) {
+      return { ok: true, nome: 'Luiz', em: new Date().toISOString(), caminhoes: d.agora || d.caminhoes || d };
+    });
+  }
+  return fetch(API + '?' + new URLSearchParams(q).toString()).then(function (r) { return r.json(); });
+}
+function post(o) {
+  if (TESTE) return Promise.resolve({ ok: true, t: 'teste', nome: o.nome });
+  return fetch(API, { method: 'POST', body: JSON.stringify(o) }).then(function (r) { return r.json(); });
+}
+
+// ------------------------------------------------------------------ entrar (igual a Frota)
+function hexBytes(h) { var a = new Uint8Array(h.length / 2); for (var i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
+function bytesHex(b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+function pbkdf2(senha, sal) {
+  var enc = new TextEncoder();
+  return crypto.subtle.importKey('raw', enc.encode(senha), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+    return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: hexBytes(sal), iterations: 200000, hash: 'SHA-256' }, k, 256);
+  }).then(bytesHex);
+}
+function telaEntrar() {
+  parar();
+  $('app').innerHTML = '<div class="topo"><img src="../separacao/logo.png" alt="Comercial Barbosa"><div class="app">MOTORISTAS</div></div>' +
+    '<div class="wrap"><h1>Entrar</h1><p class="sub">Mesmo usuário e senha do app da Frota.</p>' +
+    '<label class="lbl">Usuário</label><select id="u" class="campo"><option value="">Carregando…</option></select>' +
+    '<label class="lbl">Senha</label><input id="s" class="campo" type="password" autocomplete="current-password">' +
+    '<button class="bt" id="be" onclick="entrar()">Entrar</button><div class="msg" id="m"></div></div>';
+  get({ api: 'frota_nomes' }).then(function (d) {
+    $('u').innerHTML = '<option value="">Escolha o seu nome</option>' + ((d && d.nomes) || []).map(function (n) {
+      return '<option' + (n === S.nome ? ' selected' : '') + '>' + esc(n) + '</option>';
+    }).join('');
+  }).catch(function () { $('m').textContent = 'Sem internet. Tente de novo.'; });
+  $('s').addEventListener('keydown', function (e) { if (e.key === 'Enter') entrar(); });
+}
+function entrar() {
+  var nome = $('u').value, senha = $('s').value.replace(/\s+/g, '');
+  if (!nome) { $('m').textContent = 'Escolha o seu nome.'; return; }
+  if (!senha) { $('m').textContent = 'Digite a senha.'; return; }
+  $('be').disabled = true; $('m').textContent = 'Entrando…';
+  get({ api: 'frota_sal', nome: nome }).then(function (d) {
+    if (!d.ok) throw new Error('Usuário não encontrado.');
+    return pbkdf2(senha, d.sal);
+  }).then(function (h) { return post({ acao: 'frota_login', nome: nome, h: h }); }).then(function (r) {
+    if (!r.ok) throw new Error(r.erro === 'senha' ? 'Senha errada.' : 'Não consegui entrar.');
+    S.t = r.t; S.nome = r.nome;
+    localStorage.setItem('fro_t', r.t); localStorage.setItem('fro_nome', r.nome);
+    buscar(true);
+  }).catch(function (e) { $('be').disabled = false; $('m').textContent = e.message || 'Sem internet. Tente de novo.'; });
+}
+function sair() {
+  if (!confirm('Sair?')) return;
+  localStorage.removeItem('fro_t'); S.t = ''; telaEntrar();
+}
+
+// ------------------------------------------------------------------ dados (a cada 20 s)
+function parar() { if (S.timer) clearInterval(S.timer); S.timer = null; }
+function buscar(mostrar) {
+  if (!S.t) { telaEntrar(); return; }
+  if (mostrar && !S.dados) $('app').innerHTML = '<div class="carreg">Buscando os motoristas…</div>';
+  if (!S.timer) S.timer = setInterval(function () { buscar(false); }, 20000);
+  return get({ api: 'frota_dados', t: S.t }).then(function (d) {
+    if (!d.ok) { if (d.erro === 'sessao') { S.t = ''; localStorage.removeItem('fro_t'); telaEntrar(); } return; }
+    S.dados = d;
+    desenhar();
+  }).catch(function () { if (mostrar && !S.dados) $('app').innerHTML = '<div class="carreg">Sem internet. <a href="#" onclick="buscar(true);return false">Tentar de novo</a></div>'; });
+}
+function desenhar() {
+  if (S.ped) verPedido(S.ped, true);
+  if (S.mot) telaMotorista(); else telaLista();
+}
+function mots() {
+  return ((S.dados && S.dados.caminhoes) || []).filter(function (c) { return c.motorista; });
+}
+function feito(e) { return /^entregue/i.test(String(e.situacao || '')); }
+function voltou(e) { return /volt|n[aã]o entreg|n[aã]o foi/i.test(String(e.situacao || '')); }
+// etapa do dia como no app: checklist -> aguardando carga / rota disponivel -> em rota -> concluida
+function etapa(c) {
+  var ck = (c.checklists || []).some(function (k) { return /inicio|início/i.test(k.tipo); });
+  var ra = c.rota_app, lista = c.lista || [];
+  var falta = lista.filter(function (e) { return !feito(e) && !voltou(e); }).length;
+  if (!ck) return { cls: 'lj', t: 'Não fez o checklist', n: 0 };
+  if (ra && ra.ev === 'fim') return { cls: 'vd', t: 'Terminou a rota ' + hmIso(ra.em), n: 3 };
+  if (ra && ra.ev === 'inicio') return falta ? { cls: 'az', t: 'Em rota desde ' + hmIso(ra.em), n: 2 } : { cls: 'vd', t: 'Rota concluída', n: 3 };
+  if (!lista.length) return { cls: '', t: 'Aguardando a carga', n: 1 };
+  if (lista.some(function (e) { return feito(e) || voltou(e) || e.chegou; }))       // ja entregou: esta na rua
+    return falta ? { cls: 'az', t: 'Em rota', n: 2 } : { cls: 'vd', t: 'Rota concluída', n: 3 };
+  return { cls: 'lj', t: 'Rota disponível (não iniciou)', n: 1 };
+}
+
+// ------------------------------------------------------------------ LISTA DE MOTORISTAS
+function telaLista() {
+  var cs = mots();
+  var h = '<div class="topo"><button class="rec" onclick="buscar(true)">Atualizar</button><button class="sair" onclick="sair()">Sair</button>' +
+    '<img src="../separacao/logo.png" alt="Comercial Barbosa"><div class="app">MOTORISTAS</div></div><div class="so">Só para ver o que cada motorista vê no app. Não muda nada.</div><div class="wrap">' +
+    '<div class="rot">Motoristas hoje</div>';
+  if (!cs.length) h += '<div class="vazio">Nenhum motorista com caminhão hoje.</div>';
+  cs.forEach(function (c) {
+    var lista = c.lista || [], ok = lista.filter(feito).length, et = etapa(c), pc = lista.length ? Math.round(100 * ok / lista.length) : 0;
+    h += '<div class="card tq" onclick="abrir(\'' + esc(c.placa) + '\')"><div class="l1"><div><div class="nm">' + esc(cap(c.motorista)) + '</div>' +
+      '<div class="mo">' + esc(cap(c.apelido) || '') + ' <span class="pl">' + esc(c.placa) + '</span></div></div>' +
+      '<span class="sit ' + et.cls + '">' + esc(et.t) + '</span></div>';
+    if (lista.length) h += '<div class="prog"><i style="width:' + pc + '%"></i></div><div class="lin"><b>' + ok + '</b> de <b>' + lista.length + '</b> entregas</div>';
+    if ((c.velocidade || []).length) h += '<div class="aviso vm">Excesso de velocidade hoje: ' + c.velocidade.length + 'x</div>';
+    h += '</div>';
+  });
+  h += '<div class="hora">Atualiza sozinho a cada 20 s</div></div>';
+  $('app').innerHTML = h;
+}
+function abrir(placa) { S.mot = placa; window.scrollTo(0, 0); telaMotorista(); }
+function voltar() { S.mot = ''; window.scrollTo(0, 0); telaLista(); }
+
+// ------------------------------------------------------------------ O QUE O MOTORISTA VE
+function camAtual() { return mots().filter(function (c) { return c.placa === S.mot; })[0]; }
+function pagHtml(p) {
+  if (!p) return '';
+  var t = String(p.pag || '');
+  if (!t) return '';
+  var ok = /pago|prazo|faturad/i.test(t) && !/n[aã]o confirmad|aguardando/i.test(t);
+  return '<div class="pag' + (ok ? '' : ' nao') + '">' + esc(t) + '</div>';
+}
+function telaMotorista() {
+  var c = camAtual();
+  if (!c) { voltar(); return; }
+  var y = window.scrollY, lista = (c.lista || []).slice(), et = etapa(c);
+  var prox = lista.filter(function (e) { return !feito(e) && !voltou(e); })[0];
+  var h = '<div class="barra"><button onclick="voltar()">‹ Voltar</button><div class="tt">' + esc(cap(c.motorista)) +
+    '<small>' + esc(cap(c.apelido) || '') + ' · ' + esc(c.placa) + (c.ajudantes && c.ajudantes.length ? ' · ajudante ' + esc(cap([].concat(c.ajudantes).join(', '))) : '') + '</small></div></div>' +
+    '<div class="so">Visualização: o que aparece no app do motorista. Não muda nada.</div><div class="wrap">';
+  // etapas do dia
+  h += '<div class="card"><div class="l1"><div class="nm">Rota de hoje</div><span class="sit ' + et.cls + '">' + esc(et.t) + '</span></div>' +
+    '<div class="etapas">' + ['Checklist', 'Carga', 'Em rota', 'Concluída'].map(function (x, i) {
+      return '<div class="etapa ' + (et.n > i ? 'ok' : (et.n === i ? 'ag' : '')) + '">' + x + '</div>'; }).join('') + '</div>';
+  var km = c.km || {};
+  if (km.saida || km.rodado || km.gps) h += '<div class="lin" style="margin-top:10px;color:var(--cz)">' +
+    (km.saida ? 'KM inicial ' + n0(km.saida) : '') + (km.chegada ? ' · KM final ' + n0(km.chegada) : '') +
+    (km.rodado || km.gps ? ' · rodou ' + n0(km.rodado || km.gps) + ' km' : '') + '</div>';
+  if (km.km_errado) h += '<div class="aviso lj">' + esc(km.km_errado) + '</div>';
+  if (c.pos) { var min = Math.round((Date.now() - new Date(c.pos.em).getTime()) / 60000);
+    h += '<div class="lin" style="margin-top:6px;color:var(--cz)">GPS ' + (min <= 1 ? 'agora' : 'há ' + min + ' min') +
+      (Number(c.pos.vel) > 3 ? ' · ' + Math.round(c.pos.vel) + ' km/h' : ' · parado') + '</div>'; }
+  h += '</div>';
+  // proxima entrega (o cartao grande do app)
+  if (prox) {
+    var p = prox.ped || {};
+    h += '<div class="card prox tq" onclick="verPedido(\'' + esc(prox.numero) + '\')"><div class="tag">Próxima entrega</div>' +
+      '<div class="ent" style="margin-top:8px"><div class="ord">' + esc(prox.ordem) + '</div><div class="cx">' +
+      '<div class="c">' + esc(prox.cliente) + '</div><div class="d">Pedido ' + esc(prox.numero) + (p.endereco ? ' · ' + esc(p.endereco) : ' · ' + esc(prox.bairro)) + '</div>' +
+      (p.quando ? '<div class="d">' + esc(p.quando) + '</div>' : '') +
+      (prox.chegou ? '<div class="h" style="color:var(--az)">Check-in ' + esc(prox.chegou) + ' (está no cliente)</div>' : '') +
+      pagHtml(p) + '</div></div>' +
+      '<div class="acoes">' + (p.endereco ? '<a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.endereco) + '" target="_blank" onclick="event.stopPropagation()">Abrir no mapa</a>' : '') +
+      (p.telefone ? '<a href="tel:' + esc(String(p.telefone).replace(/[^\d+]/g, '')) + '" onclick="event.stopPropagation()">Ligar</a>' : '') + '</div></div>';
+  } else if (lista.length) h += '<div class="aviso vd">Todas as entregas do dia já tiveram baixa.</div>';
+  // lista de entregas
+  h += '<div class="rot">Entregas (' + lista.filter(feito).length + ' de ' + lista.length + ')</div>';
+  if (!lista.length) h += '<div class="vazio">Nenhuma entrega para este motorista hoje.</div>';
+  var cargaAnt = null;
+  lista.forEach(function (e) {
+    if (e.carga !== cargaAnt && new Set(lista.map(function (x) { return x.carga; })).size > 1) h += '<div class="rot" style="margin-top:8px">Carga ' + esc(e.carga) + '</div>';
+    cargaAnt = e.carga;
+    var ok = feito(e), vo = voltou(e);
+    h += '<div class="card tq" onclick="verPedido(\'' + esc(e.numero) + '\')"><div class="ent"><div class="ord' + (ok ? ' ok' : (vo ? ' vm' : '')) + '">' + (ok ? '✓' : esc(e.ordem)) + '</div><div class="cx">' +
+      '<div class="l1"><div class="c">' + esc(e.cliente) + '</div><span class="sit ' + (ok ? 'vd' : (vo ? 'vm' : (e.chegou ? 'az' : ''))) + '">' +
+      esc(ok ? 'Entregue' : (vo ? 'Não entregue' : (e.chegou ? 'No cliente' : 'A entregar'))) + '</span></div>' +
+      '<div class="d">Pedido ' + esc(e.numero) + ' · ' + esc(e.bairro) + ' · ' + rs(e.valor) + '</div>' +
+      ((e.chegou || e.saiu) ? '<div class="h">' + (e.chegou ? 'Check-in ' + esc(e.chegou) : '') + (e.chegou && e.saiu ? ' · ' : '') + (e.saiu ? 'Check-out ' + esc(e.saiu) : '') + '</div>' : '') +
+      (vo ? '<div class="pb">' + esc(e.situacao) + '</div>' : '') + pagHtml(e.ped) + '</div></div></div>';
+  });
+  // velocidade, ocorrencias, checklists
+  var vl = c.velocidade || [];
+  if (vl.length) {
+    h += '<div class="rot">Excesso de velocidade hoje</div><div class="card">';
+    vl.forEach(function (x) {
+      h += '<div class="item"><div class="a"><div class="b">' + esc(x.hora) + ' · ' + x.vmax + ' km/h</div><span class="sit vm">limite ' + x.limite + '</span></div>' +
+        '<div class="d">durou ' + (x.segundos >= 60 ? Math.floor(x.segundos / 60) + ' min ' + (x.segundos % 60) + ' s' : x.segundos + ' s') +
+        (x.mapa ? ' · <a href="' + esc(x.mapa) + '" target="_blank">ver no mapa</a>' : '') + '</div></div>';
+    });
+    h += '</div>';
+  }
+  var oc = c.ocorrencias || [];
+  if (oc.length) {
+    h += '<div class="rot">Ocorrências de hoje</div><div class="card">';
+    oc.forEach(function (o) {
+      h += '<div class="item"><div class="a"><div class="b">' + esc(o.tipo) + '</div><span class="sit ' + (o.situacao === 'aberta' ? 'vm' : 'vd') + '">' + esc(o.situacao) + '</span></div>' +
+        '<div class="d">' + (o.pedido ? 'Pedido ' + esc(o.pedido) + ' · ' : '') + esc(hm(o.em)) + '</div>' + (o.descricao ? '<div class="d" style="color:var(--tx)">' + esc(o.descricao) + '</div>' : '') + '</div>';
+    });
+    h += '</div>';
+  }
+  var ck = c.checklists || [];
+  h += '<div class="rot">Checklists de hoje</div><div class="card">' + (ck.length ? ck.map(function (k) {
+    return '<div class="item"><div class="a"><div class="b">' + esc(cap(k.tipo)) + ' · ' + esc(hm(k.em)) + '</div><span class="sit ' + (k.problemas.length ? (k.aberto ? 'vm' : 'vd') : 'vd') + '">' +
+      (k.problemas.length ? (k.aberto ? 'Com problema' : 'Resolvido') : 'Tudo certo') + '</span></div>' +
+      (k.km ? '<div class="d">KM ' + esc(k.km) + '</div>' : '') + k.problemas.map(function (p) { return '<div class="pb">' + esc(p) + '</div>'; }).join('') + '</div>';
+  }).join('') : '<div class="vazio" style="padding:14px">Nenhum checklist hoje.</div>') + '</div>';
+  h += '<div class="hora">Atualiza sozinho a cada 20 s</div></div>';
+  $('app').innerHTML = h;
+  window.scrollTo(0, y);
+}
+
+// ------------------------------------------------------------------ PEDIDO (como o motorista abre no app)
+function verPedido(num, so) {
+  var c = camAtual(), e = c && (c.lista || []).filter(function (x) { return String(x.numero) === String(num); })[0];
+  var cam = $('ped');
+  if (!e) { if (cam) cam.remove(); S.ped = ''; return; }
+  if (so && !cam) return;
+  S.ped = num;
+  var p = e.ped || {};
+  var h = '<div class="barra"><button onclick="fecharPedido()">‹ Voltar</button><div class="tt">Pedido ' + esc(e.numero) + '<small>' + esc(e.cliente) + '</small></div></div><div class="wrap">' +
+    '<div class="card"><div class="l1"><div class="nm">' + esc(e.cliente) + '</div><span class="sit ' + (feito(e) ? 'vd' : (voltou(e) ? 'vm' : '')) + '">' + esc(e.situacao) + '</span></div>' +
+    (p.endereco ? '<div class="mo">' + esc(p.endereco) + '</div>' : '') + (p.telefone ? '<div class="mo">Tel. ' + esc(p.telefone) + '</div>' : '') +
+    (p.quando ? '<div class="mo">' + esc(p.quando) + '</div>' : '') +
+    '<div class="mo">Valor ' + rs(e.valor) + (p.vendedor ? ' · vendedor ' + esc(cap(p.vendedor)) : '') + '</div>' + pagHtml(p) +
+    ((e.chegou || e.saiu) ? '<div class="lin" style="margin-top:6px">' + (e.chegou ? 'Check-in ' + esc(e.chegou) : '') + (e.chegou && e.saiu ? ' · ' : '') + (e.saiu ? 'Check-out ' + esc(e.saiu) : '') + '</div>' : '') +
+    (p.obs ? '<div class="aviso lj">' + esc(p.obs) + '</div>' : '') + '</div>' +
+    '<div class="rot">Itens' + (p.parcial ? ' desta carga (parcial)' : '') + '</div><div class="card">' +
+    ((p.itens || []).length ? p.itens.map(function (i) {
+      return '<div class="pit"><div><div>' + esc(i.n) + '</div><div class="k">' + esc(i.c) + '</div></div><div class="q">' + esc(i.q) + ' ' + esc(i.u) + '</div></div>';
+    }).join('') : '<div class="vazio" style="padding:14px">Sem itens.</div>') + '</div></div>';
+  if (!cam) { cam = document.createElement('div'); cam.id = 'ped'; cam.className = 'camada'; document.body.appendChild(cam); }
+  var y = cam.scrollTop; cam.innerHTML = h; cam.scrollTop = y;
+}
+function fecharPedido() { S.ped = ''; var c = $('ped'); if (c) c.remove(); }
+
+if (S.t) buscar(true); else telaEntrar();
+</script>
+</body>
+</html>
