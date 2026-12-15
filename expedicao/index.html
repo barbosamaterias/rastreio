@@ -197,7 +197,9 @@ function abrirSino() {
 // ?teste no endereco = dados de teste, nada vai para a nuvem
 var TESTE = /[?&#]teste/.test(location.href);
 var FICT = {
-  retiras: { erro: '', retiras: [
+  retiras: { erro: '', moto: [
+    { numero: '513029', cliente: 'LUNEX LOCACOES 2', data: '2026-12-14 09:56', vendedor: 'LUIS GUSTAVO', obs: 'separar dinheiro moto taxi · MOTO TAXI VAI LEVAR TODOS ITENS MENOS A LATA GRANDE', motivo: '', receber: false, parado: true, espera: true, itens: [{ c: '1555', q: 6, u: 'UN', n: 'LIXA MASSA TATU 180' }, { c: '101008', q: 2, u: 'GL', n: 'SUVINIL ESMALTE BASE C2 3,2L' }, { c: '99879', q: 1, u: 'LA', n: 'SUVINIL TOQUE FOSCO BASE C2 16L' }] },
+    { numero: '512304', cliente: 'OBRA CENTRO', data: '2026-12-11 10:00', vendedor: 'MAICON', obs: 'moto taxi', motivo: 'O pedido 512304 ainda não foi faturado no UniPlus.', parado: false, espera: true, itens: [] }], retiras: [
     { numero: '508711', cliente: 'JOSE CARLOS PEREIRA', data: '2026-12-06 14:32', pag: 'Pago link Pix (conferido na Rede)', vendedor: 'MAICON', quando: 'vem retirar hoje a tarde', obs: 'o filho vai passar pegar', sep: 'Loja ok 16:40', itens: [{ c: '40641', q: '10', u: 'PC', n: 'JOELHO 90 ESGOTO 50 MM', b: ['7891960800018'], bip: true }, { c: '257', q: '6', u: 'M', n: 'TUBO ESGOTO PVC 50 MM' }] },
     { numero: '508715', cliente: 'CONSTRUTORA ALFA LTDA', data: '2026-12-06', vendedor: 'VICTOR ALVES', quando: 'amanha cedo', obs: '', sep: 'Loja falta', itens: [{ c: '1671', q: '2', u: 'GAL', n: 'CHAPIX PVA 3,600 LT' }] }],
     pendentes: [{ numero: '508720', cliente: 'ANA LUCIA FERREIRA', data: '2026-12-07 10:45', vendedor: 'LUIS GUSTAVO', motivo: 'Aguardando pagamento Pix: o link Pix ainda não aparece pago na Rede', vencida: 'excluir', itens: [{ c: '4185', q: '3', u: 'UN', n: 'ESPUMA EXPANSIVA 500ML' }] }],
@@ -233,6 +235,13 @@ function get(q) {
     if (q.api === 'trc_sal') return Promise.resolve({ ok: true, nome: q.nome, tipo: 'v', k: q.nome });
     if (q.api === 'trc_config') return Promise.resolve({ ok: true, nome: S.nome, todos: true, config: { prazo: 7 } });
     if (q.api === 'trc_resposta') return new Promise(function (ok) { setTimeout(function () {
+      if (q.id === 'mot') {
+        var mb = FICT.motoBusca, ml = FICT.retiras.moto, mx = ml.filter(function (y) { return y.numero === mb[1]; })[0];
+        if (mb[0] === '__moto__') return ok({ ok: true, pronto: true, resposta: mx ? { pedido: mx, erro: '' } : { erro: 'O pedido ' + mb[1] + ' não está na Logística. Confira o número.' } });
+        if (mx && mb[0] === '__motonao__') FICT.retiras.moto = ml.filter(function (y) { return y !== mx; });
+        if (mx && mb[0] === '__motosep__') mx.parado = false;
+        return ok({ ok: true, pronto: true, resposta: { gravou: mb[1], erro: '' } });
+      }
       if (q.id === 'tin') return ok({ ok: true, pronto: true, resposta: JSON.parse(JSON.stringify(FICT.tintas)) });
       ok({ ok: true, pronto: true, resposta: q.id === 'ret' ? JSON.parse(JSON.stringify(FICT.retiras)) : q.id === 'cli' ? { clientes: FICT.clientes, erro: '' } : JSON.parse(JSON.stringify(FICT.compras)) }); }, 900); });
   }
@@ -247,6 +256,7 @@ function post(o) {
       if (pt[0] === '__tintavolta__') { var j = FICT.tintas.feitas.findIndex(function (p) { return p.numero === pt[1]; }); if (j >= 0) { var q2 = FICT.tintas.feitas.splice(j, 1)[0]; q2.feita = null; FICT.tintas.fazer.push(q2); } }
       return Promise.resolve({ ok: true, id: 'tin' });
     }
+    if (o.acao === 'trc_buscar' && /^__moto/.test(o.busca)) { FICT.motoBusca = o.busca.split('|'); return Promise.resolve({ ok: true, id: 'mot' }); }
     if (o.acao === 'trc_buscar') return Promise.resolve({ ok: true, id: o.busca === '__retiras__' ? 'ret' : o.tipo === 'clientes' ? 'cli' : 'cmp' });
     if (o.acao === 'trc_foto') return new Promise(function (ok) { setTimeout(function () { ok({ ok: true, url: 'https://drive.google.com/teste', id: 'x' + Date.now() }); }, 700); });
     return Promise.resolve({ ok: true, id: 'TA-teste' });
@@ -312,6 +322,9 @@ function telaInicio() {
   var nt = (T.lista && T.lista.fazer || []).length;
   h += '<div class="grande" style="background:var(--rx)" onclick="telaTintas()"><div class="gt">Tintas liberadas para fazer' + (nt ? ' (' + nt + ')' : '') +
     '</div><div class="gs">Tinta da máquina dos pedidos liberados</div><div class="seta">›</div></div>';
+  // Luiz 15/12: o moto taxi pega na loja (tudo ou parte de uma entrega): registrar a saida com foto
+  h += '<div class="grande" style="background:#B54708" onclick="telaMoto()"><div class="gt" id="gmoto">' + tituloMoto() + '</div>' +
+    '<div class="gs">Marcar o que ele levou e a foto da nota assinada</div><div class="seta">›</div></div>';
   // Luiz 09/12: historico das tintas feitas e das retiras entregues (por dia, nome do cliente ou nº do pedido)
   h += '<div class="grande" style="background:#4b5563" onclick="telaHist()"><div class="gt">Histórico</div>' +
     '<div class="gs">Tintas feitas e retiras entregues</div><div class="seta">›</div></div>';
@@ -838,7 +851,7 @@ function abrirItem(k) {
 }
 
 // ------------------------------------------------------------------ tipo, motivo e fotos
-var TIPO_NOME = { troca: 'Troca', devolucao: 'Devolução', defeito: 'Mercadoria com defeito', retira: 'Retira entregue' };
+var TIPO_NOME = { troca: 'Troca', devolucao: 'Devolução', defeito: 'Mercadoria com defeito', retira: 'Retira entregue', moto: 'Moto táxi' };
 function irFinal() { S.cur.etapa = 'final'; salvar(); telaFinal(); window.scrollTo(0, 0); }
 function telaFinal() {
   S.tela = 'final';
@@ -993,8 +1006,8 @@ function gravar() {
 // a lista fica guardada no celular -> aparece NA HORA (ao voltar do pedido e ao abrir o app) e se atualiza por tras,
 // sem a tela de espera. So mostra "Consultando" na primeira vez (celular sem lista guardada).
 var R = { lista: null, pend: [], aba: 'disp', ped: null, fotos: { pedido: [], pessoa: [] }, nome: '', em: 0, buscando: false };
-(function () { var g = lerJ('exp_retiras', null); if (g && g.lista && Date.now() - (g.em || 0) < 12 * 3600 * 1000) { R.lista = g.lista; R.pend = g.pend || []; R.avisos = g.avisos || []; R.em = g.em; } })();
-function guardarRetiras() { try { localStorage.setItem('exp_retiras', JSON.stringify({ em: R.em, lista: R.lista, pend: R.pend, avisos: R.avisos || [] })); } catch (e) {} }
+(function () { var g = lerJ('exp_retiras', null); if (g && g.lista && Date.now() - (g.em || 0) < 12 * 3600 * 1000) { R.lista = g.lista; R.pend = g.pend || []; R.avisos = g.avisos || []; R.moto = g.moto || []; R.em = g.em; } })();
+function guardarRetiras() { try { localStorage.setItem('exp_retiras', JSON.stringify({ em: R.em, lista: R.lista, pend: R.pend, avisos: R.avisos || [], moto: R.moto || [] })); } catch (e) {} }
 function telaRetiras() {
   S.tela = 'retiras'; window.scrollTo(0, 0);
   var busca = R.busca || '';
@@ -1008,7 +1021,7 @@ function telaRetiras() {
   if (R.lista) { filtrarRetiras(); R.em = Math.min(R.em || 0, Date.now() - 20001); atualizarRetiras(); return; }
   consultar('compras', '__retiras__', $('res'), function (r) {
     if (r.erro) { $('res').innerHTML = '<div class="vazio">' + esc(r.erro) + '</div>'; return; }
-    R.lista = r.retiras || []; R.pend = r.pendentes || []; R.avisos = r.avisos || []; R.em = Date.now(); guardarRetiras(); filtrarRetiras(); quandoRetiras(); mostrarSino();
+    R.lista = r.retiras || []; R.pend = r.pendentes || []; R.avisos = r.avisos || []; R.moto = r.moto || []; R.em = Date.now(); guardarRetiras(); filtrarRetiras(); quandoRetiras(); mostrarSino();
   });
 }
 function quandoRetiras() {
@@ -1025,7 +1038,7 @@ function abaRetiras(a) { R.aba = a; filtrarRetiras(); }
 // Luiz 08/12: retira nao paga e o cliente nao veio em 2 dias
 function chipVencida(x) { return x.vencida ? ' <span class="chip nao" style="background:var(--vm);color:#fff">VENCIDA: ' + (x.vencida === 'faturado' ? 'Júlia vai cancelar' : 'vai ser excluída') + '</span>' : ''; }
 // Luiz 08/12: "tem que ser atualizado em tempo real" - na tela da lista atualiza sozinha a cada 25 s e ao voltar ao app
-setInterval(function () { if (S.tela === 'retiras') atualizarRetiras(); }, 12000);
+setInterval(function () { if (S.tela === 'retiras' || S.tela === 'moto') atualizarRetiras(); }, 12000);
 setInterval(function () { if (S.tela === 'inicio' && !document.hidden) atualizarRetiras(); }, 60000);   // 08/12: sininho no inicio
 document.addEventListener('visibilitychange', function () { if (!document.hidden && S.tela === 'retiras') atualizarRetiras(); });
 // atualiza por tras (sem tela de espera); no maximo 1 vez a cada 10 s (08/12)
@@ -1044,7 +1057,7 @@ function atualizarRetiras() {
         if (d.pronto) {
           var resp = d.resposta || {};
           if (!resp.erro) {
-            R.lista = resp.retiras || []; R.pend = resp.pendentes || []; R.avisos = resp.avisos || []; R.em = Date.now(); guardarRetiras(); mostrarSino();
+            R.lista = resp.retiras || []; R.pend = resp.pendentes || []; R.avisos = resp.avisos || []; R.moto = resp.moto || []; R.em = Date.now(); guardarRetiras(); mostrarSino(); mostrarMoto();
             if (R.ped) { var novo = R.lista.filter(function (y) { return y.numero === R.ped.numero; })[0]; if (novo && S.tela !== 'retira') R.ped = novo; }
             if (S.tela === 'retiras') filtrarRetiras();
           }
@@ -1242,6 +1255,136 @@ function gravarRetira() {
   }).catch(function (e) { $('bg').disabled = false; marcarRetira(); toast(e.message || 'Sem internet: não gravou. Tente de novo.'); });
 }
 
+// ------------------------------------------------------------------ SAIDA POR MOTO TAXI (Luiz, 15/12/2026)
+// O vendedor escreve "moto taxi vai levar..." na ENTREGA. Aqui fica registrado o que saiu: itens, nome do moto taxi e a
+// foto da nota assinada. A Logistica baixa o que ele levou e so o resto continua na entrega / separacao.
+// Lista = R.moto (vem junto com as retiras). '__moto__|pedido' busca um pedido que o vendedor esqueceu de avisar;
+// '__motonao__|pedido' = nao vai de moto taxi; '__motosep__|pedido' = ainda nao levou, pode separar o resto.
+var M = { ped: null, leva: {}, fotos: [], nome: '', gravados: {} };
+function listaMoto() { return (R.moto || []).filter(function (x) { return !M.gravados[x.numero] || Date.now() - M.gravados[x.numero] > 180000; }); }
+function tituloMoto() { var n = listaMoto().length; return 'Saída por moto táxi' + (n ? ' (' + n + ')' : ''); }
+function mostrarMoto() { var e = $('gmoto'); if (e) e.textContent = tituloMoto(); if (S.tela === 'moto') desenharMoto(); }
+function telaMoto() {
+  S.tela = 'moto'; window.scrollTo(0, 0);
+  $('app').innerHTML = topo(true, 'telaInicio()') + '<div class="wrap"><h1>Saída por moto táxi</h1>' +
+    '<p class="sub">Entregas em que o vendedor escreveu moto táxi. Toque no pedido quando ele vier pegar.</p>' +
+    '<div id="res"></div><div class="rot">Não está na lista?</div>' +
+    '<input id="mn" class="campo" inputmode="numeric" autocomplete="off" placeholder="Número do pedido">' +
+    '<button class="bt sec" id="mb" onclick="buscarMoto()">Buscar pedido</button><div class="msg" id="m"></div></div>';
+  desenharMoto(); atualizarRetiras();
+}
+function desenharMoto() {
+  var ls = listaMoto(), e = $('res'); if (!e) return;
+  e.innerHTML = ls.length ? '<div class="cartao">' + ls.map(function (x) {
+    return '<div class="li" onclick="abrirMoto(\'' + esc(x.numero) + '\')"><div class="f"><div class="t">' + esc(x.numero) + ' · ' + esc(x.cliente) + '</div>' +
+      '<div class="d">' + dbr(x.data) + (x.vendedor ? ' · ' + esc(primeiro(x.vendedor)) : '') + '<br>' + esc(x.obs) + '</div>' +
+      (x.parado ? '<span class="chip nao">Separação parada: ele já levou?</span>' : '') +
+      (x.motivo ? '<span class="chip nao">' + esc(x.motivo) + '</span>' : '') + '</div><div class="seta2">›</div></div>'; }).join('') + '</div>' :
+    '<div class="vazio">' + (R.lista ? 'Nenhum pedido esperando o moto táxi.' : 'Carregando…') + '</div>';
+}
+function buscarMoto() {
+  var n = ($('mn').value || '').replace(/\D/g, ''); if (!n) { $('m').textContent = 'Digite o número do pedido.'; return; }
+  $('mb').disabled = true; $('m').textContent = 'Buscando…';
+  function fim(t) { if (S.tela !== 'moto' || !$('mb')) return false; $('mb').disabled = false; $('m').textContent = t || ''; return true; }
+  pedirLogistica('__moto__|' + n, function (r) { if (!fim(r.erro)) return; if (!r.erro && r.pedido) abrirMotoPed(r.pedido); }, fim);
+}
+function abrirMoto(n) { var x = listaMoto().filter(function (y) { return y.numero === n; })[0]; if (x) abrirMotoPed(x); }
+function abrirMotoPed(x) {
+  if (!M.ped || M.ped.numero !== x.numero) { M.leva = {}; M.fotos = []; M.nome = ''; }
+  M.ped = x; window.scrollTo(0, 0); telaMotoPed();
+}
+function telaMotoPed() {
+  S.tela = 'motoped';
+  var x = M.ped, pode = !x.motivo && x.itens.length, nomes = lerJ('exp_motos', []);
+  var tudo = pode && x.itens.every(function (i, k) { return numM(M.leva[k]) >= i.q; });
+  var ok = M.fotos.filter(function (f) { return f.url; }).length;
+  $('app').innerHTML = topo(true, 'telaMoto()') + '<div class="wrap"><div class="cartao rcab"><span class="tipoexp">MOTO TÁXI</span>' +
+    '<div class="rt"><b>Pedido ' + esc(x.numero) + '</b> · ' + esc(x.cliente) + '</div>' +
+    (x.vendedor ? '<div class="rl">Vendedor · ' + esc(primeiro(x.vendedor)) + '</div>' : '') +
+    (x.pag ? '<div class="rpag">Pagamento · ' + esc(x.pag) + '</div>' : '') +
+    (x.obs ? '<div class="rinfo">' + esc(x.obs) + '</div>' : '') +
+    (x.receber ? '<div class="rinfo" style="background:var(--vmc);color:var(--vm)"><b>Pedido para RECEBER:</b> confirme o pagamento no caixa antes de entregar.</div>' : '') +
+    (x.motivo ? '<div class="rinfo" style="background:var(--vmc);color:var(--vm)"><b>Não dá para registrar agora:</b> ' + esc(x.motivo) + '</div>' : '') + '</div>' +
+    (pode ? '<p class="sub" style="margin:4px 2px 8px">Toque no que o moto táxi está levando. Levou só uma parte? Mude a quantidade.</p>' +
+      '<div class="cartao">' + x.itens.map(function (i, k) {
+        var on = M.leva[k] !== undefined;
+        return '<div class="it' + (on ? ' ok' : '') + '" onclick="itemMoto(' + k + ')"><div class="ck"></div><div class="nm">' + esc(i.n) + '<div class="cd">Cód. ' + esc(i.c) + '</div></div>' +
+          '<div class="qt">' + (on ? '<input class="campo" style="width:74px;margin:0;padding:8px;text-align:right" inputmode="decimal" value="' + esc(M.leva[k]) + '" onclick="event.stopPropagation()" oninput="M.leva[' + k + ']=this.value;marcarMoto()"> <span class="un">de ' : '') +
+          qtdTxt(i.q) + (on ? ' ' : ' <span class="un">') + esc(i.u) + '</span></div></div>'; }).join('') +
+      '<button class="bconf' + (tudo ? ' on' : '') + '" onclick="tudoMoto(' + (tudo ? 'false' : 'true') + ')">' + (tudo ? '✓ Levando tudo' : 'Marcar tudo') + '</button></div>' +
+      '<div class="rot">Foto da nota assinada pelo moto táxi</div><div class="avf ' + (ok ? 'ok' : 'falta') + '">' + (ok ? '✓ ' + ok + ' foto(s) enviada(s)' : 'Tire a foto (obrigatória)') + '</div>' +
+      '<div class="fotos">' + M.fotos.map(function (f, k) { return '<div class="ft" style="background-image:url(' + (f.mini || '') + ')"><span class="st">' + (f.url ? '✓' : '…') + '</span><span class="x" onclick="tirarFotoM(' + k + ')">×</span></div>'; }).join('') +
+      '<div class="ft add" onclick="abrirFotoCam(\'Foto da nota assinada\', false, enviarFotoM)">+</div></div>' +
+      '<div class="rot">Nome do moto táxi</div>' +
+      (nomes.length ? '<div class="pes">' + nomes.map(function (n, k) { return '<button class="ps' + (M.nome === n ? ' on' : '') + '" onclick="nomeMoto(' + k + ')"><b>' + esc(n) + '</b></button>'; }).join('') + '</div>' : '') +
+      '<input id="mnm" class="campo" autocomplete="off" autocapitalize="words" placeholder="Nome de quem está levando" value="' + esc(M.nome) + '" oninput="M.nome=this.value;marcarMoto()">' : '') +
+    (x.parado ? '<button class="bt sec" style="margin-top:14px" onclick="respMoto(\'sep\')">Ainda não levou: pode separar o resto</button>' : '') +
+    (x.espera ? '<button class="bt sec" style="margin-top:10px" onclick="respMoto(\'nao\')">Não vai de moto táxi</button>' : '') + '<div class="msg" id="m"></div></div>' +
+    (pode ? '<div class="barra"><div class="in"><button class="bt vd" id="bg" onclick="gravarMoto()">Registrar a saída</button></div></div>' : '');
+  marcarMoto();
+}
+function numM(v) { var n = parseFloat(String(v === undefined ? '' : v).replace(',', '.')); return isNaN(n) ? 0 : n; }
+function redesenhaM() { if (S.tela === 'motoped') { var y = window.scrollY; telaMotoPed(); window.scrollTo(0, y); } }
+function itemMoto(k) { if (M.leva[k] !== undefined) delete M.leva[k]; else M.leva[k] = qtdTxt(M.ped.itens[k].q); redesenhaM(); }
+function tudoMoto(v) { M.leva = {}; if (v) M.ped.itens.forEach(function (i, k) { M.leva[k] = qtdTxt(i.q); }); redesenhaM(); }
+function nomeMoto(k) { M.nome = lerJ('exp_motos', [])[k] || ''; redesenhaM(); }
+function tirarFotoM(k) { if (!confirm('Tirar esta foto?')) return; M.fotos.splice(k, 1); redesenhaM(); }
+function enviarFotoM(arq) {
+  var reg = { mini: '', url: '', id: '' }, x = M.ped, lista = M.fotos;
+  lista.push(reg);
+  Promise.all([reduzirFoto(arq, 1600, 0.8), reduzirFoto(arq, 200, 0.6)]).then(function (r) {
+    reg.mini = r[1]; redesenhaM();
+    return post({ acao: 'trc_foto', t: S.t, cliente: 'MOTO TAXI ' + x.cliente + ' (nota assinada)', pedido: x.numero, img: r[0].split(',')[1], n: lista.indexOf(reg) + 1 });
+  }).then(function (r) {
+    if (sessaoCaiu(r)) return;
+    if (!r || !r.ok) throw new Error();
+    reg.url = r.url; reg.id = r.id; okSom();
+  }).catch(function () { erroSom(); toast('Sem internet: a foto não foi. Tire de novo.'); var k = lista.indexOf(reg); if (k >= 0) lista.splice(k, 1); }).then(redesenhaM);
+}
+function faltaMoto() {
+  var ks = Object.keys(M.leva); if (!ks.length) return 'Marque o que ele está levando';
+  for (var j = 0; j < ks.length; j++) {
+    var i = M.ped.itens[ks[j]], q = numM(M.leva[ks[j]]);
+    if (!(q > 0)) return 'Confira a quantidade'; if (q > i.q + 0.0001) return 'Só falta entregar ' + qtdTxt(i.q) + ' ' + i.u;
+  }
+  if (!M.fotos.length) return 'Tire a foto da nota assinada';
+  if (M.fotos.some(function (f) { return !f.url; })) return 'Espere a foto terminar de enviar';
+  if (String(M.nome || '').trim().length < 3) return 'Digite o nome do moto táxi';
+  return '';
+}
+function marcarMoto() { var b = $('bg'); if (!b || S.tela !== 'motoped') return; var f = faltaMoto(); b.textContent = f || 'Registrar a saída'; b.disabled = !!f; }
+function respMoto(q) {
+  var x = M.ped;
+  if (!confirm(q === 'nao' ? 'O pedido ' + x.numero + ' não vai de moto táxi? Ele segue como entrega normal.' : 'O moto táxi ainda não levou o pedido ' + x.numero + '? A separação do resto é liberada.')) return;
+  $('m').textContent = 'Gravando…';
+  pedirLogistica((q === 'nao' ? '__motonao__|' : '__motosep__|') + x.numero, function (r) {
+    if (r.erro) { if ($('m')) $('m').textContent = r.erro; return; }
+    R.moto = (R.moto || []).filter(function (y) { if (y.numero === x.numero) y.parado = false; return q !== 'nao' || y.numero !== x.numero; });
+    M.ped = null; guardarRetiras(); okSom(); toast('Gravado.'); if (S.tela === 'motoped') telaMoto();
+  }, function (t) { if ($('m')) $('m').textContent = t; });
+}
+function gravarMoto() {
+  var f = faltaMoto(); if (f) { toast(f); return; }
+  var x = M.ped, nome = M.nome.trim().replace(/\s+/g, ' '), itens = [], fica = 0;
+  x.itens.forEach(function (i, k) { var q = M.leva[k] === undefined ? 0 : numM(M.leva[k]); if (q > 0) itens.push({ cod: i.c, nome: i.n, qtd: q, un: i.u }); if (i.q - q > 0.0001) fica++; });
+  if (!confirm(nome + ' está levando do pedido ' + x.numero + ':\n\n' + itens.map(function (i) { return qtdTxt(i.qtd) + ' ' + i.un + ' ' + i.nome; }).join('\n') +
+    '\n\n' + (fica ? 'Ficam para a entrega: ' + fica + ' produto(s).' : 'É tudo o que faltava.'))) return;
+  $('bg').disabled = true; $('bg').textContent = 'Gravando…';
+  var fotos = M.fotos.map(function (f) { return { url: f.url, id: f.id, o_que: 'nota assinada' }; });
+  if (fotos.length === 1) fotos.push({ url: fotos[0].url, id: fotos[0].id, o_que: 'nota assinada', repetida: true });   // a nuvem pede 2
+  post({ acao: 'trc_gravar', t: S.t, dados: { tipo: 'moto', pedido: x.numero, cliente: { nome: x.cliente }, recebedor: nome, fotos: fotos, itens: itens, em: new Date().toISOString() } }).then(function (res) {
+    if (sessaoCaiu(res)) return;
+    if (!res.ok) throw new Error('Não gravou. Tente de novo.');
+    S.hist.unshift({ em: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString(), tipo: 'moto', cliente: x.cliente, pedido: x.numero, resumo: nome + ' levou ' + itens.length + ' produto(s)' });
+    salvar(); okSom(); M.gravados[x.numero] = Date.now(); M.ped = null;
+    try { localStorage.setItem('exp_motos', JSON.stringify([nome].concat(lerJ('exp_motos', []).filter(function (n) { return n.toUpperCase() !== nome.toUpperCase(); })).slice(0, 5))); } catch (e) {}
+    $('app').innerHTML = topo(true) + '<div class="wrap"><div class="feito"><div class="ok">✓</div><h1>Saída registrada</h1><p class="sub">' + esc(nome) + ' levou ' + itens.length + ' produto(s) do pedido ' + esc(x.numero) + '. ' +
+      (fica ? 'O resto continua na entrega.' : 'Era tudo o que faltava.') + ' A Logística recebe em 1 ou 2 minutos.</p></div>' +
+      '<button class="bt" style="background:#B54708" onclick="telaMoto()">Outra saída por moto táxi</button><button class="bt sec" style="margin-top:10px" onclick="telaInicio()">Início</button></div>';
+    S.tela = 'motook'; window.scrollTo(0, 0);
+  }).catch(function (e) { if ($('bg')) { $('bg').disabled = false; marcarMoto(); } toast(e.message || 'Sem internet: não gravou. Tente de novo.'); });
+}
+
 // ------------------------------------------------------------------ bipar (opcional) - igual o app da Separacao
 var BIP = null;
 function soDig(s) { return String(s || '').replace(/\D/g, '').replace(/^0+/, ''); }
@@ -1397,7 +1540,7 @@ document.addEventListener('click', somLiberar, { once: true });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 09/12: "atualizei o aplicativo e nao entrou o quadro de tintas nem o historico" - o celular guardava a pagina
 // antiga. Agora, ao abrir e ao voltar para o app, confere na internet se tem versao nova e recarrega sozinho.
-var VERSAO_PAGINA = '2026-12-15t';
+var VERSAO_PAGINA = '2026-12-15u';
 function conferirVersao() {
   if (S.tela && ['inicio', 'tintas', 'hist', 'retiras'].indexOf(S.tela) < 0) return;   // nao recarrega no meio de uma troca/retira
   fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
