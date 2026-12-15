@@ -243,7 +243,7 @@ function post(o) {
     if (o.acao === 'trc_login') return Promise.resolve({ ok: true, t: 'teste', nome: o.nome, todos: true });
     if (o.acao === 'trc_buscar' && /^__tinta/.test(o.busca)) {
       var pt = o.busca.split('|');
-      if (pt[0] === '__tintafeita__') { var i = FICT.tintas.fazer.findIndex(function (p) { return p.numero === pt[1]; }); if (i >= 0) { var p = FICT.tintas.fazer.splice(i, 1)[0]; p.feita = { em: '2026-12-09 08:30:00', quem: S.nome + ' (app Expedição)' }; FICT.tintas.feitas.unshift(p); } }
+      if (pt[0] === '__tintafeita__' || pt[0] === '__tintasep__') { var i = FICT.tintas.fazer.findIndex(function (p) { return p.numero === pt[1]; }); if (i >= 0) { var p = FICT.tintas.fazer.splice(i, 1)[0]; p.feita = { em: '2026-12-09 08:30:00', quem: S.nome + ' (app Expedição)' }; FICT.tintas.feitas.unshift(p); } }
       if (pt[0] === '__tintavolta__') { var j = FICT.tintas.feitas.findIndex(function (p) { return p.numero === pt[1]; }); if (j >= 0) { var q2 = FICT.tintas.feitas.splice(j, 1)[0]; q2.feita = null; FICT.tintas.fazer.push(q2); } }
       return Promise.resolve({ ok: true, id: 'tin' });
     }
@@ -439,7 +439,8 @@ function htmlTinta(p, modo) {
       (t.erro ? '<span class="chip nao">' + esc(t.erro) + '</span>' : '') + '</div>' +
       '<div class="qt">' + esc(t.q) + ' <span class="un">' + esc(t.u) + '</span></div></div>'; }).join('');
   var fim = '';
-  if (modo === 'fazer') fim = '<button class="bconf" onclick="tintaFeita(\'' + esc(p.numero) + '\')">Tinta feita</button>';
+  if (modo === 'fazer') fim = '<button class="bconf" onclick="tintaFeita(\'' + esc(p.numero) + '\', true)">Tinta feita e já separada</button>' +
+    '<button class="bt sec" style="margin-top:8px;padding:9px;font-size:14px" onclick="tintaFeita(\'' + esc(p.numero) + '\')">Só feita (falta separar)</button>';
   else if (modo === 'feitas') fim = '<div class="rpag">✓ Feita por ' + esc(String((p.feita || {}).quem || '').replace(' (app Expedição)', '')) + ' · ' + dbr((p.feita || {}).em) + ' às ' + esc(String((p.feita || {}).em || '').slice(11, 16)) + '</div>' +
     '<button class="bt sec" style="margin-top:8px;padding:9px;font-size:14px" onclick="tintaVolta(\'' + esc(p.numero) + '\')">Voltar para “para fazer”</button>';
   else fim = '<div class="rinfo" style="background:var(--vmc);color:var(--vm)"><b>Não fazer ainda:</b> ' + esc(p.motivo || 'pedido não liberado') + '</div>';
@@ -469,9 +470,9 @@ function mandarTinta(busca, txt) {
     guardarTintas(r); mostrarTintas();
   }, function (m) { erroSom(); toast(m); });
 }
-function tintaFeita(n) {
-  if (!confirm('A tinta do pedido ' + n + ' foi feita?')) return;
-  mandarTinta('__tintafeita__|' + n, 'Tinta do pedido ' + n + ' feita.');
+function tintaFeita(n, sep) {          // Luiz, 15/12: quem faz ja avisa que a tinta esta separada (o separador nao bate de novo)
+  if (!confirm('A tinta do pedido ' + n + ' foi feita' + (sep ? ' e já está separada?' : '?'))) return;
+  mandarTinta((sep ? '__tintasep__|' : '__tintafeita__|') + n, 'Tinta do pedido ' + n + (sep ? ' feita e separada.' : ' feita.'));
 }
 function tintaVolta(n) {
   if (!confirm('Voltar o pedido ' + n + ' para "para fazer"?')) return;
@@ -1396,7 +1397,7 @@ document.addEventListener('click', somLiberar, { once: true });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 09/12: "atualizei o aplicativo e nao entrou o quadro de tintas nem o historico" - o celular guardava a pagina
 // antiga. Agora, ao abrir e ao voltar para o app, confere na internet se tem versao nova e recarrega sozinho.
-var VERSAO_PAGINA = '2026-12-10p';
+var VERSAO_PAGINA = '2026-12-15t';
 function conferirVersao() {
   if (S.tela && ['inicio', 'tintas', 'hist', 'retiras'].indexOf(S.tela) < 0) return;   // nao recarrega no meio de uma troca/retira
   fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
