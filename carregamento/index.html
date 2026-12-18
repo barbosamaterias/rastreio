@@ -49,6 +49,23 @@ th{color:#6B7280;font-weight:700;font-size:12px;text-transform:uppercase}
 .al{height:466px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:0 14px}
 .al .b{background:#fff;border-radius:12px;padding:12px 16px;font-weight:800;margin-top:22px}
 .cap{font-size:12px;color:#6B7280;text-align:center;margin-top:4px;font-weight:700}
+/* Luiz, 18/12: "ver como se eu estivesse acessando um celular" - a tela do app do Fagner, com os pedidos de verdade */
+.fone{width:390px;max-width:100%;margin:0 auto;border:12px solid #111;border-radius:40px;overflow:hidden;background:#F3F4F6;box-shadow:0 10px 30px #0003;position:relative}
+.fone .barra{height:26px;background:#000;color:#fff;font-size:12px;display:flex;justify-content:space-between;padding:0 16px;align-items:center}
+.fone .tela{height:720px;overflow-y:auto;padding:18px 18px 30px}
+.fone .ola{font-size:24px;font-weight:800;margin-top:14px}
+.fone .lig{color:#15803D;font-weight:700;font-size:14px;margin-top:6px}
+.fone .tit{font-size:19px;font-weight:800;margin-top:14px}
+.fone .cart{background:#fff;border:2px solid #FDBA74;border-radius:14px;padding:14px;margin-top:12px}
+.fone .cab{font-weight:800}.fone .li{color:#6B7280;font-size:14px;margin-top:2px;line-height:1.4}
+.fone .its{font-weight:800;margin-top:10px;line-height:1.6}
+.fone .tb{color:#6B7280;font-size:13px;font-weight:700;margin-top:12px}
+.fone .ou{color:#4B5563;line-height:1.5}
+.fone .ob{background:#FEF3C7;padding:8px;margin-top:8px;font-size:14px}
+.fone .ok{width:100%;margin-top:12px;background:#15803D;color:#fff;border:0;border-radius:12px;padding:14px;font-size:18px;font-weight:800;cursor:pointer}
+.fone .alr{position:absolute;inset:26px 0 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:0 24px}
+.fone .alr button{background:#fff;border:0;border-radius:16px;padding:18px 26px;font-weight:800;margin-top:34px;cursor:pointer}
+@media(max-width:600px){.wrap{padding:8px}.fone{border:0;border-radius:0;box-shadow:none;width:auto;margin:0 -8px}.fone .barra{display:none}.fone .tela{height:auto;min-height:80vh}.fone .alr{position:fixed;inset:0;z-index:20}}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1F2937;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:9;max-width:90%}
 .outros{margin-top:8px;font-size:13px;color:#4B5563}.outros b{color:#6B7280;font-size:12px;text-transform:uppercase}
 .outros div{padding:3px 0;border-top:1px dashed #E5E7EB}.outros span{color:#9CA3AF}
@@ -62,7 +79,7 @@ th{color:#6B7280;font-weight:700;font-size:12px;text-transform:uppercase}
 // aparencia do app do Fagner. Entra com o login da Separacao (so o do Luiz, local "Tudo"). O que ele muda vai pela
 // nuvem como "CMD {...}" no mesmo caminho do "separado"; a Logistica (servidor) aplica e manda de volta em segundos.
 var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIMMUMgVPXfPpQd_RYVJ8ig-BKM8I3RWjIa5lWVI/exec';
-var S = { t: localStorage.getItem('carw_t') || '', nome: localStorage.getItem('carw_nome') || '', aba: 'lista', d: null, cfg: null,
+var S = { t: localStorage.getItem('carw_t') || '', nome: localStorage.getItem('carw_nome') || '', aba: 'cel', alarme: false, d: null, cfg: null,
           peds: [], nomes: [], enviados: {}, vis: null, regras: null, timer: null };
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -159,14 +176,47 @@ function cmd(o, aviso) {
 
 // ------------------------------------------------------------------ telas
 function abas() {
-  var a = [['lista', 'Lista do dia'], ['regras', 'Regras'], ['visual', 'Aparência']];
+  var a = [['cel', 'Celular do Fagner'], ['lista', 'Lista do dia'], ['regras', 'Regras'], ['visual', 'Aparência']];
   $('abas').innerHTML = a.map(function (x) { return '<button class="' + (S.aba === x[0] ? 'on' : '') + '" onclick="irAba(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('');
 }
 function irAba(a) { S.aba = a; $('corpo').dataset.ok = ''; desenhar(); }
 function desenhar() {
   abas();
   if (!S.cfg) { $('corpo').innerHTML = '<div class="cx">Esperando o servidor mandar os dados do Carregamento… (a Logística do servidor precisa estar com a versão nova)</div>'; return; }
-  if (S.aba === 'lista') telaLista(); else if (S.aba === 'regras') telaRegras(); else telaVisual();
+  if (S.aba === 'cel') telaCel(); else if (S.aba === 'lista') telaLista(); else if (S.aba === 'regras') telaRegras(); else telaVisual();
+}
+function telaCel() {
+  var V = S.cfg.visual || {}, k = V.cor || '#C2410C', ke = escura(k), L = V.letra || 1;
+  var quem = String(S.cfg.app || 'FAGNER').split(',')[0];
+  var agora = new Date().toLocaleTimeString('pt-BR').slice(0, 5);
+  var h = '<p class="sub" style="text-align:center">É a tela do app no celular do ' + esc(primeiro(quem)) + ', com os pedidos de agora. O botão Carregado funciona de verdade.</p>' +
+    '<div class="fone"><div class="barra"><span>' + agora + '</span><span>▮▮▮ 87%</span></div><div class="tela">' +
+    '<img src="logo.png" style="width:200px;display:block;margin:0 auto">' +
+    '<div class="ola">Olá, ' + esc(primeiro(quem)) + '</div>' +
+    '<div class="lig">Carregamento LIGADO: pode apagar a tela, o celular toca quando chegar pedido.<br>Conferido às ' + agora + '</div>' +
+    '<div class="tit" style="color:' + k + '">' + (S.peds.length ? 'Para carregar (' + S.peds.length + ')' : 'Nada para carregar agora.') + '</div>';
+  S.peds.forEach(function (p) {
+    var env = S.enviados['carr' + p.num];
+    var dt = String(p.data || ''), li = [p.vendedor ? 'Vendedor · ' + esc(primeiro(p.vendedor)) : '', dt.length >= 16 ? 'Feito às ' + esc(dt.slice(11, 16)) : '', p.pag ? 'Pagamento · ' + esc(p.pag) : ''].filter(Boolean).join('<br>');
+    h += '<div class="cart"><div class="cab" style="color:' + ke + ';font-size:' + (18 * L) + 'px">Pedido ' + esc(p.num) + ' · ' + esc(p.cliente) + '</div>' +
+      (li ? '<div class="li">' + li + '</div>' : '') +
+      '<div class="its" style="font-size:' + (19 * L) + 'px">' + (p.itens || []).map(function (i) { return esc(i.q + ' ' + String(i.u || '').toLowerCase() + '  ' + i.n); }).join('<br>') + '</div>' +
+      ((p.outros || []).length ? '<div class="tb">Também no pedido (não é da frente):</div><div class="ou" style="font-size:' + (14 * L) + 'px">' +
+        p.outros.map(function (i) { return esc(i.q + ' ' + String(i.u || '').toLowerCase() + '  ' + i.n) + (i.l ? '  ·  ' + esc(i.l) : ''); }).join('<br>') + '</div>' : '') +
+      (p.obs ? '<div class="ob">' + esc(p.obs) + '</div>' : '') +
+      (env ? '<div class="pend">Enviado… atualizando</div>' : '<button class="ok" onclick="carregado(\'' + esc(p.num) + '\')">Carregado</button>') + '</div>';
+  });
+  h += '</div>';
+  if (S.alarme) {
+    var a = S.peds[0] || { num: '515802', cliente: 'JOSÉ DA SILVA (exemplo)', itens: [{ q: '20', u: 'SC', n: 'AREIA MÉDIA ENSACADA' }] };
+    h += '<div class="alr" style="background:' + k + '"><div style="font-size:' + (38 * L) + 'px;font-weight:900">' + esc(V.titulo || 'CARREGAMENTO') + '</div>' +
+      '<div style="font-size:' + (21 * L) + 'px;font-weight:800;margin-top:18px">Pedido ' + esc(a.num) + ' · ' + esc(a.cliente) + '</div>' +
+      '<div style="font-size:' + (19 * L) + 'px;margin-top:10px;line-height:1.5">' + (a.itens || []).map(function (i) { return esc(i.q + ' ' + String(i.u || '').toLowerCase() + '  ' + i.n); }).join('<br>') + '</div>' +
+      '<button style="color:' + ke + ';font-size:' + (20 * L) + 'px" onclick="S.alarme=false;telaCel()">' + esc(V.botao || 'VI, VOU CARREGAR') + '</button>' +
+      '<div style="font-size:13px;margin-top:24px;opacity:.85">(aqui é só a imagem: no celular dele toca o áudio e vibra)</div></div>';
+  }
+  h += '</div><div style="text-align:center;margin-top:14px"><button class="bt c" onclick="S.alarme=true;telaCel()">Ver a tela do alarme</button></div>';
+  $('corpo').innerHTML = h;
 }
 function itensHtml(its) { return '<ul>' + (its || []).map(function (i) { return '<li>' + esc(i.q) + ' ' + esc(i.u) + ' · ' + esc(i.n) + '</li>'; }).join('') + '</ul>'; }
 function outrosHtml(os) {
@@ -203,9 +253,9 @@ function telaLista() {
 }
 function carregado(n) {
   if (!confirm('Pedido ' + n + ' carregado?')) return;
-  S.enviados['carr' + n] = Date.now(); telaLista();
+  S.enviados['carr' + n] = Date.now(); desenhar();
   post({ acao: 'sep_feito', t: S.t, pedidos: ['C' + n] }).then(function (r) { if (!r.ok) throw new Error(); toast('Pedido ' + n + ' carregado.'); setTimeout(atualizar, 6000); })
-    .catch(function () { delete S.enviados['carr' + n]; toast('Sem internet: não foi.'); telaLista(); });
+    .catch(function () { delete S.enviados['carr' + n]; toast('Sem internet: não foi.'); desenhar(); });
 }
 function zerar() { if (!confirm('Zerar o histórico? A lista e o histórico passam a contar a partir de agora (o que está na lista sai).')) return; cmd({ a: 'zerar' }, 'Zerando… em alguns segundos começa do zero.'); }
 function tirar(n) { if (!confirm('Tirar o pedido ' + n + ' da lista? O celular não toca mais por ele.')) return; cmd({ a: 'tirar', n: n }, 'Tirando o pedido ' + n + '…'); telaLista(); }
