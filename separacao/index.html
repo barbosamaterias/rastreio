@@ -1097,6 +1097,12 @@ function fecharCarrov() { var o = $('carrov'); if (o) o.remove(); if (S.carTimer
 function somCarregamento() {
   try { if (navigator.vibrate) navigator.vibrate([600, 200, 600, 200, 600]); } catch (e) {}
   if (!AC) return;
+  // Luiz, 18/12: o audio da ElevenLabs ("Carregamento"); sem ele (internet), o sininho com a voz do celular
+  if (CARR_SOM) {
+    try { AC.resume(); var src = AC.createBufferSource(), gg = AC.createGain(); gg.gain.value = 1.0; src.buffer = CARR_SOM;
+      src.connect(gg); gg.connect(AC.destination); src.start(); } catch (e) {}
+    return;
+  }
   try {
     AC.resume();
     var comp = AC.createDynamicsCompressor(), master = AC.createGain(); master.gain.value = 1.0;
@@ -1113,6 +1119,7 @@ function somCarregamento() {
   } catch (e) {}
   setTimeout(function () {                        // e a voz: "Carregamento!"
     try {
+      if (CARR_SOM) return;
       if (!window.speechSynthesis) return;
       var u = new SpeechSynthesisUtterance('Carregamento!'); u.lang = 'pt-BR'; u.volume = 1; u.rate = 0.95;
       speechSynthesis.cancel(); speechSynthesis.speak(u);
@@ -1122,7 +1129,15 @@ function somCarregamento() {
 
 // ------------------------------------------------------------------ aviso sonoro (pedido novo da logistica)
 var AC = null;
-function somLiberar() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) {} }
+function somLiberar() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); carregarSomCarr(); } catch (e) {} }
+var CARR_SOM = null, CARR_SOM_PEDIU = false;
+function carregarSomCarr() {
+  if (CARR_SOM || CARR_SOM_PEDIU || !AC) return;
+  CARR_SOM_PEDIU = true;
+  fetch('carregamento.mp3').then(function (r) { return r.arrayBuffer(); }).then(function (b) {
+    return new Promise(function (ok, erro) { AC.decodeAudioData(b, ok, erro); });
+  }).then(function (buf) { CARR_SOM = buf; }).catch(function () { CARR_SOM_PEDIU = false; });
+}
 function tocar() {
   try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch (e) {}
   if (!AC) return;
@@ -1138,7 +1153,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 10/12: o celular que deixa o app aberto ficava com a versao antiga. Ao abrir, ao voltar para o app e a cada
 // 5 min confere na internet se tem versao nova e recarrega sozinho (nunca no meio de uma separacao).
-var VERSAO_PAGINA = '2026-12-18a';
+var VERSAO_PAGINA = '2026-12-18b';
 function conferirVersao() {
   if (TESTE || (S.tela && ['inicio', 'roms', 'lista', 'carreg'].indexOf(S.tela) < 0) || $('carrov')) return;
   // 12/12: com o aviso de cancelado aberto tambem atualiza (o que nao teve Ciente volta a aparecer depois)
