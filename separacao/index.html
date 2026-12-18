@@ -31,6 +31,9 @@ button { font:inherit; border:0; cursor:pointer; }
               border-radius:20px; padding:6px 12px; font-size:13px; }
 .topo .rec { position:absolute; left:12px; top:calc(12px + env(safe-area-inset-top)); background:rgba(255,255,255,.16); color:#fff;
              border-radius:20px; padding:6px 12px; font-size:13px; }
+/* Luiz, 18/12: link comprido (Google Maps) esticava a tela para o lado */
+.info, .ob, .avlog, .cartao { overflow-wrap:anywhere; word-break:break-word; }
+.lnk { color:var(--az); font-weight:700; text-decoration:underline; white-space:nowrap; }
 .wrap { padding:18px 18px 0; max-width:640px; margin:0 auto; }
 h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 .sub { color:var(--cz); font-size:15px; margin:0 0 14px; }
@@ -558,6 +561,13 @@ function abrirRomaneio(i) {
 function grupoTipo(p) { return /^Entrega/i.test(String(p.tipo || '')) ? 'ent' : 'ret'; }
 function abrirLista(q) { S.lista = q; telaLista(); window.scrollTo(0, 0); }
 // o que o vendedor escreveu (quando + observacao): "esta vindo retirar agora", "so no sabado"...
+// Luiz, 18/12: o link vira "📍 abrir no mapa" (antes o endereco enorme esticava a tela)
+function comLink(t) {
+  return esc(t).replace(/https?:\/\/[^\s<]+/g, function (u) {
+    var mapa = /google\.[^/]+\/maps|maps\.app\.goo|goo\.gl\/maps/i.test(u);
+    return '<a class="lnk" href="' + u + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">' + (mapa ? '📍 abrir no mapa' : '🔗 abrir o link') + '</a>';
+  });
+}
 function infoPed(p) {
   var q = String(p.quando || '').trim(), o = String(p.obs || '').trim(), lgx = '';
   // Luiz, 04/12: o aviso da Logistica ("vai retirar no caminhao tal", "fulano vai passar") em destaque proprio
@@ -565,8 +575,8 @@ function infoPed(p) {
   if (mm) { lgx = mm[1]; o = String(mm[2] || '').trim(); }
   if (o && q && o.toUpperCase().indexOf(q.toUpperCase()) >= 0) q = '';
   if (o && q && q.toUpperCase().indexOf(o.toUpperCase()) >= 0) o = '';
-  return (lgx ? '<div class="avlog">📣 <b>AVISO DA LOGÍSTICA:</b> ' + esc(lgx) + '</div>' : '') +
-    (q ? '<div class="info"><b>' + esc(q) + '</b></div>' : '') + (o ? '<div class="info">' + esc(o) + '</div>' : '');
+  return (lgx ? '<div class="avlog">📣 <b>AVISO DA LOGÍSTICA:</b> ' + comLink(lgx) + '</div>' : '') +
+    (q ? '<div class="info"><b>' + comLink(q) + '</b></div>' : '') + (o ? '<div class="info">' + comLink(o) + '</div>' : '');
 }
 function telaLista() {
   S.tela = 'lista';
@@ -1057,7 +1067,7 @@ function telaCarreg() {
       '<div class="li">Feito ' + (dt.slice(0, 10) === hj ? 'hoje' : 'em ' + esc(dt.slice(8, 10) + '/' + dt.slice(5, 7))) + (dt.length > 11 ? ' às ' + esc(dt.slice(11, 16)) : '') + '</div>' +
       (p.pag ? '<div class="li">Pagamento · ' + esc(p.pag) + '</div>' : '') +
       '<ul>' + (p.itens || []).map(function (i) { return '<li><b>' + esc(i.q + ' ' + String(i.u || '').toLowerCase()) + '</b> ' + esc(i.n) + '</li>'; }).join('') + '</ul>' +
-      (p.obs ? '<div class="ob">' + esc(p.obs) + '</div>' : '') +
+      (p.obs ? '<div class="ob">' + comLink(p.obs) + '</div>' : '') +
       '<button class="bok" onclick="carregado(\'' + esc(p.numero) + '\')">Carregado</button></div>';
   });
   $('app').innerHTML = h + '</div>';
@@ -1153,7 +1163,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 10/12: o celular que deixa o app aberto ficava com a versao antiga. Ao abrir, ao voltar para o app e a cada
 // 5 min confere na internet se tem versao nova e recarrega sozinho (nunca no meio de uma separacao).
-var VERSAO_PAGINA = '2026-12-18b';
+var VERSAO_PAGINA = '2026-12-18c';
 function conferirVersao() {
   if (TESTE || (S.tela && ['inicio', 'roms', 'lista', 'carreg'].indexOf(S.tela) < 0) || $('carrov')) return;
   // 12/12: com o aviso de cancelado aberto tambem atualiza (o que nao teve Ciente volta a aparecer depois)
