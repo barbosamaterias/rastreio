@@ -147,6 +147,23 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 .res.erro { display:block; background:var(--vmc); color:var(--vm); }
 .res.certo { display:block; background:var(--vdc); color:var(--vd); }
 .dig { display:flex; gap:8px; } .dig .campo { margin:0; flex:1; } .dig button { background:var(--az); color:#fff; border-radius:12px; padding:0 16px; font-weight:600; }
+/* Luiz, 18/12: Carregamento */
+.carc{background:#C2410C;color:#fff;border-radius:16px;padding:16px 18px;margin:14px 0 0;position:relative;cursor:pointer}
+.carc.vaz{background:#FFF7ED;color:#9A3412;border:1px solid #FED7AA;cursor:default}
+.carc .gt{font-size:20px;font-weight:800;letter-spacing:.5px}.carc .gs{font-size:14px;margin-top:4px;opacity:.95}
+.carc .seta{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:28px}
+.carc .ligar{margin-top:10px;background:#fff;color:#9A3412;border:0;border-radius:10px;padding:8px 12px;font-weight:700;font-size:13px}
+.carp{background:#fff;border:2px solid #FDBA74;border-radius:14px;padding:14px;margin:12px 0}
+.carp .cab{font-size:17px;font-weight:800;color:#9A3412}.carp .li{font-size:14px;color:#374151;margin-top:3px}
+.carp ul{margin:10px 0 0;padding:0;list-style:none}.carp li{font-size:17px;font-weight:700;padding:8px 0;border-top:1px solid #FFEDD5}
+.carp li b{display:inline-block;min-width:70px;color:#C2410C}
+.carp .ob{background:#FEF3C7;border-radius:8px;padding:8px;margin-top:8px;font-size:14px}
+.carp .bok{width:100%;margin-top:12px;background:#15803D;color:#fff;border:0;border-radius:12px;padding:14px;font-size:18px;font-weight:800}
+#carrov{position:fixed;inset:0;z-index:99;background:#C2410C;color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;text-align:center}
+#carrov .t1{font-size:40px;font-weight:900;letter-spacing:2px;animation:pisca 1s infinite}
+#carrov .t2{font-size:18px;margin-top:14px;line-height:1.5}
+#carrov button{margin-top:26px;background:#fff;color:#9A3412;border:0;border-radius:14px;padding:16px 26px;font-size:20px;font-weight:800}
+@keyframes pisca{50%{opacity:.35}}
 </style>
 </head>
 <body>
@@ -157,9 +174,9 @@ var LOGO = 'logo.png';
 var S = { romAtual: localStorage.getItem('sep_rom') || '', t: localStorage.getItem('sep_t') || '', nome: localStorage.getItem('sep_nome') || '', local: localStorage.getItem('sep_local') || '',
           dados: lerJ('sep_dados', null), ultOk: 0, falhou: false, sel: lerJ('sep_sel', {}), ok: lerJ('sep_ok', {}), feito: lerJ('sep_feito', {}), tela: 'inicio',
           vistos: lerJ('sep_vistos', {}), fotos: lerJ('sep_fotos', {}), timer: null,
-          cientes: lerJ('sep_cientes', {}), cancs: [] };
+          cientes: lerJ('sep_cientes', {}), cancs: [], carregs: [], carVistos: lerJ('sep_carVistos', {}), carregados: lerJ('sep_carregados', {}) };
 function lerJ(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
-function salvar() { ['sel', 'ok', 'feito', 'vistos', 'fotos', 'cientes'].forEach(function (k) { localStorage.setItem('sep_' + k, JSON.stringify(S[k])); }); }
+function salvar() { ['sel', 'ok', 'feito', 'vistos', 'fotos', 'cientes', 'carVistos', 'carregados'].forEach(function (k) { localStorage.setItem('sep_' + k, JSON.stringify(S[k])); }); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function $(id) { return document.getElementById(id); }
 function toast(t) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3500); }
@@ -176,6 +193,8 @@ var FICT = { ok: true, nome: 'GABRIEL GERTS', local: 'Chácara Poços', locais: 
       itens: [{ c: '8810', n: 'PORCELANATO 80X80 CINZA', q: '25', u: 'M2', local: 'Chácara Poços' }, { c: '880', n: 'TIJOLO 8 FUROS', q: '500', u: 'UN', local: 'Material bruto' }] },
     { numero: '900103', cliente: 'Carlos Eduardo Lima', tipo: 'Entrega', quando: '05/12', endereco: 'Rua Prefeito Chagas, 210 · Centro', vendedor: 'Victor', prioridade: 'AGENDADO', em_carga: false, separados: [], mandado: { 'Chácara Poços': '2026-12-03 17:10' }, rom: { 'Chácara Poços': { id: '2026-12-03 17:10:44', por: 'ROGERIO' } },
       itens: [{ c: '6650', n: 'REVESTIMENTO 30X60 BRANCO', q: '18', u: 'M2', local: 'Chácara Poços' }] },
+    { carreg: true, para: ['GABRIEL'], numero: 'C900150', num: '900150', cliente: 'José Pedreiro (teste)', vendedor: 'Victor', data: '2026-12-18 09:12', pag: 'DINHEIRO', obs: 'Cliente está no carro na porta', tipo: 'Carregamento', separados: [], mandado: {}, rom: {}, lib: true,
+      itens: [{ c: '1263', n: 'AREIA FINA (ENSACADA 25KG)', q: '20', u: 'SC', local: 'Loja' }, { c: '880', n: 'TIJOLO FURADO DE 10 CM', q: '300', u: 'UN', local: 'Loja' }] },
     { cancelado: true, cancelou_em: '2026-12-10 12:29:00', ja_separado: ['Chácara Poços'], numero: '900199', cliente: 'Cliente Cancelado (teste)', tipo: 'Entrega', vendedor: 'Claudio', prioridade: 'URGENTE', separados: [], mandado: {}, lib: false,
       itens: [{ c: '7001', n: 'BACIA SANITARIA BRANCA (teste)', q: '1', u: 'UN', local: 'Chácara Poços' }] }
   ] };
@@ -270,6 +289,15 @@ function atualizar(mostrar) {
     S.cancs = d.pedidos.filter(function (p) { return p.cancelado && !S.cientes[p.numero + '|' + (p.cancelou_em || '')]; });
     d.pedidos = d.pedidos.filter(function (p) { return !p.cancelado; });
     var cNovos = S.cancs.filter(function (p) { return !cancAntes[p.numero]; });
+    // Luiz, 18/12: CARREGAMENTO (retira na loja com areia, tijolo, bloco, telha) - so para quem carrega (Fagner)
+    var carr = d.pedidos.filter(function (p) { return p.carreg; });
+    d.pedidos = d.pedidos.filter(function (p) { return !p.carreg; });
+    S.souCarr = d.local === 'Tudo' || carr.some(function (p) { return souDoCarr(p, d); }) || S.souCarr === true;
+    var exC = {}; carr.forEach(function (p) { exC[p.numero] = 1; });
+    Object.keys(S.carregados).forEach(function (n) { if (!exC[n]) delete S.carregados[n]; });
+    S.carregs = carr.filter(function (p) { return !p.vazio && (d.local === 'Tudo' || souDoCarr(p, d)) && !S.carregados[p.numero]; });
+    var carNovos = S.carregs.filter(function (p) { return !S.carVistos[p.numero]; });
+    if (carNovos.length) setTimeout(function () { alarmeCarregamento(carNovos); }, 200);
     Object.keys(S.sel).forEach(function (n) { if (S.cancs.some(function (p) { return p.numero === n; })) delete S.sel[n]; });
     if (cNovos.length) setTimeout(function () { alarmeCancelado(cNovos); }, 300);
     // Luiz, 03/12: pedido aberto aparece para TODOS do local; a pessoa escolhida em "Mandar para o app" so decide
@@ -291,12 +319,13 @@ function atualizar(mostrar) {
     // digitando na busca: nao redesenha a tela (o teclado nao fecha); so atualiza o resultado
     if (S.tela === 'inicio' && document.activeElement && document.activeElement.id === 'busca') buscar(S.busca || '');
     else if (S.tela === 'inicio') telaInicio(); else if (S.tela === 'lista') telaLista(); else if (S.tela === 'roms') telaRoms();
+    else if (S.tela === 'carreg') { var yc = window.scrollY; telaCarreg(); window.scrollTo(0, yc); }
     else if (mostrar) telaManifesto();
     else if (S.tela === 'manifesto' && mudouLib) {
       var y = window.scrollY; telaManifesto(); window.scrollTo(0, y);
       if (liberou.length) { tocar(); toast('Pedido ' + liberou.join(', ') + ' LIBERADO para separar'); }
     }
-    if (!S.timer) S.timer = setInterval(function () { atualizar(false); }, 20000);
+    if (!S.timer) S.timer = setInterval(function () { atualizar(false); }, S.souCarr ? 10000 : 20000);
   }).catch(function () {
     if (mostrar) toast('Sem internet. Mostrando a lista salva no celular.');
     if (!S.falhou) { S.falhou = true; if (S.tela === 'inicio' && S.dados && !(document.activeElement && document.activeElement.id === 'busca')) telaInicio(); }
@@ -395,6 +424,7 @@ function telaInicio() {
   h += '<input id="busca" class="campo" type="search" autocomplete="off" placeholder="🔎 Buscar pedido ou cliente" ' +
     'style="margin:14px 0 0" oninput="buscar(this.value)" value="' + esc(S.busca || '') + '"><div id="resBusca"></div><div id="corpoIni">';
   h += cancHtml(S.cancs || []);
+  if (S.souCarr) h += cartaoCarreg();
   // Luiz, 03/12 noite: um card so "Romaneios disponiveis"; tocando abre a lista dos romaneios
   var uR = 0; roms.forEach(function (r) { uR += r.peds.filter(function (p) { return p.prioridade === 'URGENTE'; }).length; });
   h += '<div class="rot">Romaneios</div>';
@@ -992,6 +1022,104 @@ function ocorrencia(n) {
   };
 }
 
+// ------------------------------------------------------------------ Luiz, 18/12: CARREGAMENTO
+// Retira na loja com areia ensacada, tijolo, bloco, telha: cai no celular de quem carrega (parametro da Logistica)
+// assim que o vendedor faz o pedido, com som alto + voz "Carregamento" + vibracao + notificacao do celular.
+function souDoCarr(p, d) {
+  var eu = semAcento(String((d && d.nome) || S.nome || '').split(' ')[0]);
+  return (p.para || []).some(function (x) { return semAcento(x) === eu; });
+}
+function itensCarr(p) { return (p.itens || []).map(function (i) { return i.q + ' ' + String(i.u || '').toLowerCase() + ' ' + i.n; }).join(' · '); }
+function cartaoCarreg() {
+  var n = (S.carregs || []).length, av = '';
+  // o celular so deixa tocar/vibrar depois de um toque na tela (cada vez que o app abre)
+  if (!AC || AC.state !== 'running' || (window.Notification && Notification.permission === 'default'))
+    av = '<button class="ligar" onclick="event.stopPropagation();ligarAvisos()">Ligar o som e o aviso</button>';
+  if (!n) return '<div class="carc vaz"><div class="gt">CARREGAMENTO</div><div class="gs">Nenhum carregamento agora. Quando o vendedor fizer, o celular toca.</div>' + av + '</div>';
+  return '<div class="carc" onclick="abrirCarreg()"><div class="gt">CARREGAMENTO (' + n + ')</div><div class="gs">' + n +
+    ' pedido(s) para carregar na porta da loja</div>' + av + '<div class="seta">›</div></div>';
+}
+function ligarAvisos() {
+  somLiberar(); somCarregamento();
+  setTimeout(function () { if (S.tela === 'inicio') telaInicio(); }, 300);
+  try { Notification.requestPermission().then(function () { if (S.tela === 'inicio') telaInicio(); }); } catch (e) {}
+}
+function abrirCarreg() { S.carregs.forEach(function (p) { S.carVistos[p.numero] = 1; }); salvar(); fecharCarrov(); telaCarreg(); window.scrollTo(0, 0); }
+function telaCarreg() {
+  S.tela = 'carreg';
+  var h = topo(true) + '<div class="wrap"><button class="bt sec" style="margin:0 0 6px" onclick="telaInicio()">‹ Voltar</button>' +
+    '<h1>Carregamento</h1><p class="sub">Retira na loja: carregar na porta de fora da loja.</p>' + avisoLista();
+  if (!S.carregs.length) h += '<div class="carc vaz"><div class="gt">Tudo carregado</div><div class="gs">Nenhum carregamento agora.</div></div>';
+  S.carregs.forEach(function (p) {
+    var dt = String(p.data || ''), hj = new Date().toISOString().slice(0, 10);
+    h += '<div class="carp"><div class="cab">Pedido ' + esc(p.num) + ' · ' + esc(p.cliente) + '</div>' +
+      (p.vendedor ? '<div class="li">Vendedor · ' + esc(primeiro(p.vendedor)) + '</div>' : '') +
+      '<div class="li">Feito ' + (dt.slice(0, 10) === hj ? 'hoje' : 'em ' + esc(dt.slice(8, 10) + '/' + dt.slice(5, 7))) + (dt.length > 11 ? ' às ' + esc(dt.slice(11, 16)) : '') + '</div>' +
+      (p.pag ? '<div class="li">Pagamento · ' + esc(p.pag) + '</div>' : '') +
+      '<ul>' + (p.itens || []).map(function (i) { return '<li><b>' + esc(i.q + ' ' + String(i.u || '').toLowerCase()) + '</b> ' + esc(i.n) + '</li>'; }).join('') + '</ul>' +
+      (p.obs ? '<div class="ob">' + esc(p.obs) + '</div>' : '') +
+      '<button class="bok" onclick="carregado(\'' + esc(p.numero) + '\')">Carregado</button></div>';
+  });
+  $('app').innerHTML = h + '</div>';
+}
+function carregado(n) {
+  var p = S.carregs.filter(function (x) { return x.numero === n; })[0]; if (!p) return;
+  if (!confirm('Pedido ' + p.num + ' (' + p.cliente + ') carregado?')) return;
+  post({ acao: 'sep_feito', t: S.t, pedidos: [n] }).then(function (r) {
+    if (!r.ok) throw new Error();
+    S.carregados[n] = 1; S.carregs = S.carregs.filter(function (x) { return x.numero !== n; }); salvar();
+    okSom(); toast('Pedido ' + p.num + ' carregado.');
+    telaCarreg();
+  }).catch(function () { toast('Sem internet: não gravou. Tente de novo.'); });
+}
+function alarmeCarregamento(lista) {
+  lista.forEach(function (p) { S.carVistos[p.numero] = 1; }); salvar();
+  var p = lista[0], txt = lista.length > 1 ? lista.length + ' pedidos novos para carregar' : 'Pedido ' + p.num + ' · ' + p.cliente + '<br>' + itensCarr(p);
+  var o = $('carrov');
+  if (!o) { o = document.createElement('div'); o.id = 'carrov'; document.body.appendChild(o); }
+  o.innerHTML = '<div class="t1">CARREGAMENTO</div><div class="t2">' + esc(txt).replace(/&lt;br&gt;/g, '<br>') + '</div>' +
+    '<button onclick="abrirCarreg()">Ver o carregamento</button>';
+  try {
+    if (window.Notification && Notification.permission === 'granted' && navigator.serviceWorker)
+      navigator.serviceWorker.ready.then(function (reg) {
+        reg.showNotification('CARREGAMENTO', { body: (lista.length > 1 ? lista.length + ' pedidos novos para carregar' : 'Pedido ' + p.num + ' · ' + p.cliente + ' · ' + itensCarr(p)),
+          tag: 'carreg', renotify: true, requireInteraction: true, vibrate: [600, 200, 600, 200, 600], icon: LOGO });
+      }).catch(function () {});
+  } catch (e) {}
+  var vezes = 0;
+  (function toca() {
+    if (!$('carrov') || vezes >= 6) return;
+    vezes++; somCarregamento();
+    S.carTimer = setTimeout(toca, 9000);
+  })();
+}
+function fecharCarrov() { var o = $('carrov'); if (o) o.remove(); if (S.carTimer) clearTimeout(S.carTimer); }
+function somCarregamento() {
+  try { if (navigator.vibrate) navigator.vibrate([600, 200, 600, 200, 600]); } catch (e) {}
+  if (!AC) return;
+  try {
+    AC.resume();
+    var comp = AC.createDynamicsCompressor(), master = AC.createGain(); master.gain.value = 1.0;
+    comp.connect(master); master.connect(AC.destination);
+    // sininho de 4 notas (subindo), duas vezes, bem alto
+    [[0, 784], [0.16, 988], [0.32, 1175], [0.48, 1568], [0.95, 784], [1.11, 988], [1.27, 1175], [1.43, 1568]].forEach(function (n) {
+      ['triangle', 'square'].forEach(function (tipo, k) {
+        var o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + n[0];
+        o.type = tipo; o.frequency.value = n[1] * (k ? 2 : 1); o.connect(g); g.connect(comp);
+        g.gain.setValueAtTime(k ? 0.25 : 0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+        o.start(t); o.stop(t + 0.4);
+      });
+    });
+  } catch (e) {}
+  setTimeout(function () {                        // e a voz: "Carregamento!"
+    try {
+      if (!window.speechSynthesis) return;
+      var u = new SpeechSynthesisUtterance('Carregamento!'); u.lang = 'pt-BR'; u.volume = 1; u.rate = 0.95;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch (e) {}
+  }, 1950);
+}
+
 // ------------------------------------------------------------------ aviso sonoro (pedido novo da logistica)
 var AC = null;
 function somLiberar() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) {} }
@@ -1004,14 +1132,15 @@ function tocar() {
     o.start(AC.currentTime + t); o.stop(AC.currentTime + t + 0.23);
   });
 }
-document.addEventListener('click', somLiberar, { once: true });
+document.addEventListener('click', function () { var antes = AC && AC.state === 'running'; somLiberar();
+  if (!antes && S.souCarr && S.tela === 'inicio') setTimeout(function () { if (S.tela === 'inicio') telaInicio(); }, 300); }, { once: true });
 document.addEventListener('visibilitychange', function () { if (!document.hidden && S.t) atualizar(false); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 10/12: o celular que deixa o app aberto ficava com a versao antiga. Ao abrir, ao voltar para o app e a cada
 // 5 min confere na internet se tem versao nova e recarrega sozinho (nunca no meio de uma separacao).
-var VERSAO_PAGINA = '2026-12-12a';
+var VERSAO_PAGINA = '2026-12-18a';
 function conferirVersao() {
-  if (TESTE || (S.tela && ['inicio', 'roms', 'lista'].indexOf(S.tela) < 0)) return;
+  if (TESTE || (S.tela && ['inicio', 'roms', 'lista', 'carreg'].indexOf(S.tela) < 0) || $('carrov')) return;
   // 12/12: com o aviso de cancelado aberto tambem atualiza (o que nao teve Ciente volta a aparecer depois)
   fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
     var m = /VERSAO_PAGINA = '([^']+)'/.exec(t);
