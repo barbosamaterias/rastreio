@@ -185,17 +185,22 @@ function desenhar() {
   if (!S.cfg) { $('corpo').innerHTML = '<div class="cx">Esperando o servidor mandar os dados do Carregamento… (a Logística do servidor precisa estar com a versão nova)</div>'; return; }
   if (S.aba === 'cel') telaCel(); else if (S.aba === 'lista') telaLista(); else if (S.aba === 'regras') telaRegras(); else telaVisual();
 }
+var EXEMPLO = { exemplo: true, num: '000000', cliente: 'CLIENTE DE EXEMPLO', vendedor: 'VICTOR', data: '', pag: 'PIX',
+  obs: 'Cliente está no carro na porta', itens: [{ q: '10', u: 'SC', n: 'AREIA MÉDIA (ENSACADA 25KG)' }, { q: '500', u: 'UN', n: 'TIJOLO 8 FUROS' }, { q: '20', u: 'PC', n: 'TELHA FIBROCIMENTO 5MM 2,44X1,10M' }],
+  outros: [{ q: '5', u: 'SC', n: 'CIMENTO CP II 50 KG', l: 'Barracão' }, { q: '2', u: 'UN', n: 'CARRINHO DE MÃO', l: 'Loja' }, { q: '1', u: 'GL', n: 'TINTA ACRÍLICA 18L BRANCO', l: 'Loja' }] };
 function telaCel() {
   var V = S.cfg.visual || {}, k = V.cor || '#C2410C', ke = escura(k), L = V.letra || 1;
   var quem = String(S.cfg.app || 'FAGNER').split(',')[0];
   var agora = new Date().toLocaleTimeString('pt-BR').slice(0, 5);
+  if (S.exemplo) EXEMPLO.data = new Date().toISOString().slice(0, 10) + ' ' + agora;
+  var peds = S.exemplo ? [EXEMPLO].concat(S.peds) : S.peds;
   var h = '<p class="sub" style="text-align:center">É a tela do app no celular do ' + esc(primeiro(quem)) + ', com os pedidos de agora. O botão Carregado funciona de verdade.</p>' +
     '<div class="fone"><div class="barra"><span>' + agora + '</span><span>▮▮▮ 87%</span></div><div class="tela">' +
     '<img src="logo.png" style="width:200px;display:block;margin:0 auto">' +
     '<div class="ola">Olá, ' + esc(primeiro(quem)) + '</div>' +
     '<div class="lig">Carregamento LIGADO: pode apagar a tela, o celular toca quando chegar pedido.<br>Conferido às ' + agora + '</div>' +
-    '<div class="tit" style="color:' + k + '">' + (S.peds.length ? 'Para carregar (' + S.peds.length + ')' : 'Nada para carregar agora.') + '</div>';
-  S.peds.forEach(function (p) {
+    '<div class="tit" style="color:' + k + '">' + (peds.length ? 'Para carregar (' + peds.length + ')' : 'Nada para carregar agora.') + '</div>';
+  peds.forEach(function (p) {
     var env = S.enviados['carr' + p.num];
     var dt = String(p.data || ''), li = [p.vendedor ? 'Vendedor · ' + esc(primeiro(p.vendedor)) : '', dt.length >= 16 ? 'Feito às ' + esc(dt.slice(11, 16)) : '', p.pag ? 'Pagamento · ' + esc(p.pag) : ''].filter(Boolean).join('<br>');
     h += '<div class="cart"><div class="cab" style="color:' + ke + ';font-size:' + (18 * L) + 'px">Pedido ' + esc(p.num) + ' · ' + esc(p.cliente) + '</div>' +
@@ -204,18 +209,21 @@ function telaCel() {
       ((p.outros || []).length ? '<div class="tb">Também no pedido (não é da frente):</div><div class="ou" style="font-size:' + (14 * L) + 'px">' +
         p.outros.map(function (i) { return esc(i.q + ' ' + String(i.u || '').toLowerCase() + '  ' + i.n) + (i.l ? '  ·  ' + esc(i.l) : ''); }).join('<br>') + '</div>' : '') +
       (p.obs ? '<div class="ob">' + esc(p.obs) + '</div>' : '') +
-      (env ? '<div class="pend">Enviado… atualizando</div>' : '<button class="ok" onclick="carregado(\'' + esc(p.num) + '\')">Carregado</button>') + '</div>';
+      (p.exemplo ? '<button class="ok" onclick="S.exemplo=false;telaCel();toast(\'Exemplo carregado (não gravou nada).\')">Carregado</button>' :
+        env ? '<div class="pend">Enviado… atualizando</div>' : '<button class="ok" onclick="carregado(\'' + esc(p.num) + '\')">Carregado</button>') + '</div>';
   });
   h += '</div>';
   if (S.alarme) {
-    var a = S.peds[0] || { num: '515802', cliente: 'JOSÉ DA SILVA (exemplo)', itens: [{ q: '20', u: 'SC', n: 'AREIA MÉDIA ENSACADA' }] };
+    var a = peds[0] || { num: '515802', cliente: 'JOSÉ DA SILVA (exemplo)', itens: [{ q: '20', u: 'SC', n: 'AREIA MÉDIA ENSACADA' }] };
     h += '<div class="alr" style="background:' + k + '"><div style="font-size:' + (38 * L) + 'px;font-weight:900">' + esc(V.titulo || 'CARREGAMENTO') + '</div>' +
       '<div style="font-size:' + (21 * L) + 'px;font-weight:800;margin-top:18px">Pedido ' + esc(a.num) + ' · ' + esc(a.cliente) + '</div>' +
       '<div style="font-size:' + (19 * L) + 'px;margin-top:10px;line-height:1.5">' + (a.itens || []).map(function (i) { return esc(i.q + ' ' + String(i.u || '').toLowerCase() + '  ' + i.n); }).join('<br>') + '</div>' +
       '<button style="color:' + ke + ';font-size:' + (20 * L) + 'px" onclick="S.alarme=false;telaCel()">' + esc(V.botao || 'VI, VOU CARREGAR') + '</button>' +
       '<div style="font-size:13px;margin-top:24px;opacity:.85">(aqui é só a imagem: no celular dele toca o áudio e vibra)</div></div>';
   }
-  h += '</div><div style="text-align:center;margin-top:14px"><button class="bt c" onclick="S.alarme=true;telaCel()">Ver a tela do alarme</button></div>';
+  h += '</div><div style="text-align:center;margin-top:14px"><button class="bt" onclick="S.exemplo=!S.exemplo;S.alarme=S.exemplo;telaCel()">' + (S.exemplo ? 'Tirar o pedido de exemplo' : 'Incluir um pedido de exemplo') + '</button> ' +
+     '<button class="bt c" onclick="S.alarme=true;telaCel()">Ver a tela do alarme</button>' +
+     '<div class="sub" style="margin-top:6px">O pedido de exemplo aparece só aqui: não vai para o celular do Fagner e não grava nada.</div></div>';
   $('corpo').innerHTML = h;
 }
 function itensHtml(its) { return '<ul>' + (its || []).map(function (i) { return '<li>' + esc(i.q) + ' ' + esc(i.u) + ' · ' + esc(i.n) + '</li>'; }).join('') + '</ul>'; }
