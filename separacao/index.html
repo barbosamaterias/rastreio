@@ -969,10 +969,13 @@ function relatorio(ns) {
 var FOTO_PAL = [['PISO', 'do piso'], ['PORCELANATO', 'do porcelanato'], ['REVESTIMENTO', 'do revestimento'], ['CERAMIC', 'da cerâmica'],
   ['RODAPE', 'do rodapé'], ['BACIA', 'da bacia'], ['VASO', 'do vaso'], ['LOUCA', 'da louça'], ['CUBA', 'da cuba'], [' PIA ', 'da pia'],
   ['GABINETE', 'do gabinete'], ['ESPELHO', 'do espelho'], ['VIDRO', 'do vidro'], ['TANQUE', 'do tanque'], ['LAVATORIO', 'do lavatório']];
+// ferramenta e material de assentamento que tem PISO/PORCELANATO no nome: so bipar, sem foto
+var NAO_FOTO = /\b(DISCO|BROCA|SERRA|CORTADOR|ESPACADOR|NIVELADOR|CUNHA|REJUNTE|ARGAMASSA|ACI|ADESIVO|COLA|LIMPADOR|LIMPA|IMPERMEABILIZANTE|SELADOR|VEDA|ESCOVA|LIXA|DESEMPENADEIRA|ESPATULA|BATEDOR|MISTURADOR|VENTOSA|MARTELO|PERFIL|CANTONEIRA|TRIM|RALO)\b/;
 function pedeFoto(p) {
   var ach = [];
   meusItens(p).forEach(function (i) {
     var n = ' ' + semAcento(i.n) + ' ';
+    if (NAO_FOTO.test(n)) return;            // Luiz, 18/12: disco/broca/rejunte de porcelanato nao e o porcelanato
     FOTO_PAL.forEach(function (w) { if (n.indexOf(w[0]) >= 0 && ach.indexOf(w[1]) < 0) ach.push(w[1]); });
   });
   return ach.slice(0, 3).join(', ').replace(/, ([^,]*)$/, ' e $1');
@@ -1163,7 +1166,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 10/12: o celular que deixa o app aberto ficava com a versao antiga. Ao abrir, ao voltar para o app e a cada
 // 5 min confere na internet se tem versao nova e recarrega sozinho (nunca no meio de uma separacao).
-var VERSAO_PAGINA = '2026-12-18c';
+var VERSAO_PAGINA = '2026-12-18d';
 function conferirVersao() {
   if (TESTE || (S.tela && ['inicio', 'roms', 'lista', 'carreg'].indexOf(S.tela) < 0) || $('carrov')) return;
   // 12/12: com o aviso de cancelado aberto tambem atualiza (o que nao teve Ciente volta a aparecer depois)
