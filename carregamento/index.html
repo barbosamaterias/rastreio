@@ -198,7 +198,7 @@ function telaCel() {
     '<div class="fone"><div class="barra"><span>' + agora + '</span><span>▮▮▮ 87%</span></div><div class="tela">' +
     '<img src="logo.png" style="width:200px;display:block;margin:0 auto">' +
     '<div class="ola">Olá, ' + esc(primeiro(quem)) + '</div>' +
-    '<div class="lig">Carregamento LIGADO: pode apagar a tela, o celular toca quando chegar pedido.<br>Conferido às ' + agora + '</div>' +
+    '<div class="lig" style="font-size:18px">Bora carregar!</div>' +
     '<div class="tit" style="color:' + k + '">' + (peds.length ? 'Para carregar (' + peds.length + ')' : 'Nada para carregar agora.') + '</div>';
   peds.forEach(function (p) {
     var env = S.enviados['carr' + p.num];
@@ -340,7 +340,7 @@ function previa() {
   var its = (p.itens || []).map(function (i) { return esc(i.q + ' ' + i.u + ' · ' + i.n); }).join('<br>');
   $('prev').innerHTML =
     '<div><div class="cel"><div class="barra"><span>14:10</span><span>87%</span></div><div class="ct"><img src="logo.png" style="width:130px;display:block;margin:0 auto">' +
-    '<div style="font-size:17px;font-weight:800;margin-top:10px">Olá, Fagner</div><div style="color:#15803D;font-weight:700;font-size:10px;margin-top:2px">Carregamento LIGADO: pode apagar a tela.</div>' +
+    '<div style="font-size:17px;font-weight:800;margin-top:10px">Olá, Fagner</div><div style="color:#15803D;font-weight:800;font-size:12px;margin-top:2px">Bora carregar!</div>' +
     '<div style="color:' + k + ';font-weight:800;font-size:14px;margin-top:10px">Para carregar (1)</div>' +
     '<div style="background:#fff;border:2px solid #FDBA74;border-radius:10px;padding:9px;margin-top:8px"><div style="color:' + ke + ';font-weight:800;font-size:' + (13 * L) + 'px">Pedido ' + esc(p.num) + ' · ' + esc(p.cliente) + '</div>' +
     '<div style="color:#6B7280;font-size:10px">Vendedor · ' + esc(primeiro(p.vendedor)) + '</div><div style="font-weight:800;font-size:' + (13.5 * L) + 'px;margin-top:6px;line-height:1.45">' + its + '</div>' +
