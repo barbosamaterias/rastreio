@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Carregamento · Comercial Barbosa</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Roboto,"Segoe UI",Arial,sans-serif;background:#F3F4F6;color:#1F2937}
+.topo{background:#fff;border-bottom:1px solid #E5E7EB;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.topo img{height:40px}.topo .app{font-weight:800;color:#C2410C;letter-spacing:1px}
+.topo .dir{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:13px;color:#6B7280}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+.abas{display:flex;gap:6px;margin:4px 0 14px;flex-wrap:wrap}
+.abas button{border:1px solid #D1D5DB;background:#fff;border-radius:999px;padding:9px 16px;font-size:15px;font-weight:700;color:#374151;cursor:pointer}
+.abas button.on{background:#1F2937;color:#fff;border-color:#1F2937}
+.bt{border:0;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:700;cursor:pointer;background:#C2410C;color:#fff}
+.bt.v{background:#15803D}.bt.c{background:#fff;color:#374151;border:1px solid #D1D5DB}.bt.r{background:#fff;color:#B91C1C;border:1px solid #FCA5A5}
+.bt:disabled{opacity:.5;cursor:default}
+.cx{background:#fff;border:1px solid #E5E7EB;border-radius:14px;padding:16px;margin-bottom:14px}
+.cx h2{margin:0 0 4px;font-size:18px}.sub{color:#6B7280;font-size:14px;margin:0 0 12px}
+.ped{border:2px solid #FDBA74;border-radius:12px;padding:12px;margin-top:10px;background:#fff}
+.ped .cab{font-weight:800;color:#9A3412;font-size:16px}.ped .li{font-size:13px;color:#6B7280;margin-top:2px}
+.ped ul{margin:8px 0 0;padding:0;list-style:none}.ped li{font-weight:700;padding:5px 0;border-top:1px solid #FFEDD5}
+.ped .acoes{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid #F3F4F6;vertical-align:top}
+th{color:#6B7280;font-weight:700;font-size:12px;text-transform:uppercase}
+.tag{display:inline-block;border-radius:6px;padding:1px 6px;font-size:12px;font-weight:700}
+.tag.ok{background:#DCFCE7;color:#166534}.tag.ti{background:#FEE2E2;color:#991B1B}.tag.ma{background:#E0E7FF;color:#3730A3}.tag.pe{background:#FFEDD5;color:#9A3412}
+.campo{width:100%;border:1px solid #D1D5DB;border-radius:10px;padding:10px;font-size:15px}
+.lbl{display:block;font-weight:700;font-size:14px;margin:12px 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{border:1px solid #D1D5DB;border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer;background:#fff;user-select:none}
+.chips label.on{background:#FFF7ED;border-color:#C2410C;color:#9A3412;font-weight:700}
+.chips input{display:none}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 10px;max-height:340px;overflow:auto;border:1px solid #F3F4F6;border-radius:10px;padding:8px}
+.grade label{font-size:14px;padding:4px;border-radius:6px;cursor:pointer}.grade label.on{background:#FFF7ED;font-weight:700;color:#9A3412}
+.msg{margin-top:10px;font-size:14px;font-weight:700}
+.vis{display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:18px}
+@media(max-width:820px){.vis{grid-template-columns:1fr}}
+.cores{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cores button{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #D1D5DB;cursor:pointer}
+.cores button.on{box-shadow:0 0 0 3px #1F2937}
+.cels{display:flex;gap:16px;flex-wrap:wrap}
+.cel{width:250px;height:500px;border:8px solid #111;border-radius:28px;overflow:hidden;background:#F3F4F6;position:relative}
+.cel .barra{height:18px;background:#000;color:#fff;font-size:10px;display:flex;justify-content:space-between;padding:0 10px;align-items:center}
+.cel .ct{padding:10px;font-size:12px}
+.al{height:466px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:0 14px}
+.al .b{background:#fff;border-radius:12px;padding:12px 16px;font-weight:800;margin-top:22px}
+.cap{font-size:12px;color:#6B7280;text-align:center;margin-top:4px;font-weight:700}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1F2937;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:9;max-width:90%}
+.pend{color:#B45309;font-size:13px;font-weight:700;margin-top:6px}
+</style>
+</head>
+<body>
+<div id="app"><div class="wrap">Carregando…</div></div>
+<script>
+// Luiz, 18/12/2026: pagina do CARREGAMENTO so para o Luiz: lista do dia, regras (quem recebe e quais produtos) e a
+// aparencia do app do Fagner. Entra com o login da Separacao (so o do Luiz, local "Tudo"). O que ele muda vai pela
+// nuvem como "CMD {...}" no mesmo caminho do "separado"; a Logistica (servidor) aplica e manda de volta em segundos.
+var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIMMUMgVPXfPpQd_RYVJ8ig-BKM8I3RWjIa5lWVI/exec';
+var S = { t: localStorage.getItem('carw_t') || '', nome: localStorage.getItem('carw_nome') || '', aba: 'lista', d: null, cfg: null,
+          peds: [], nomes: [], enviados: {}, vis: null, regras: null, timer: null };
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function toast(t) { document.querySelectorAll('.toast').forEach(function (x) { x.remove(); }); var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3500); }
+function fetchT(url, op, ms) {
+  var ac = new AbortController(), tm = setTimeout(function () { ac.abort(); }, ms); op.signal = ac.signal;
+  return fetch(url, op).then(function (r) { clearTimeout(tm); return r.json(); }, function (e) { clearTimeout(tm); throw e; });
+}
+function get(q) { return fetchT(API + '?' + new URLSearchParams(q).toString(), {}, 30000); }
+function post(o) { return fetchT(API, { method: 'POST', body: JSON.stringify(o) }, 45000); }
+function primeiro(n) { n = String(n || '').trim().split(' ')[0].toLowerCase(); return n.charAt(0).toUpperCase() + n.slice(1); }
+function semAc(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim(); }
+function topo() {
+  return '<div class="topo"><img src="../separacao/logo.png" alt="Comercial Barbosa"><div class="app">CARREGAMENTO</div>' +
+    (S.t ? '<div class="dir"><span id="st"></span><button class="bt c" onclick="atualizar()">Atualizar</button><button class="bt c" onclick="sair()">Sair</button></div>' : '') + '</div>';
+}
+
+// ------------------------------------------------------------------ entrada (login da Separacao do Luiz)
+function hexBytes(h) { var a = new Uint8Array(h.length / 2); for (var i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
+function bytesHex(b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+function pbkdf2(senha, sal) {
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+    return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: hexBytes(sal), iterations: 200000, hash: 'SHA-256' }, k, 256);
+  }).then(bytesHex);
+}
+function telaEntrar() {
+  clearInterval(S.timer);
+  $('app').innerHTML = topo() + '<div class="wrap" style="max-width:420px"><div class="cx"><h2>Entrar</h2><p class="sub">Página do Carregamento, só para o Luiz. Usuário e senha da Separação.</p>' +
+    '<label class="lbl">Usuário</label><select id="u" class="campo"><option value="">Carregando…</option></select>' +
+    '<label class="lbl">Senha</label><input id="s" class="campo" type="password" autocomplete="current-password">' +
+    '<button class="bt" id="be" style="width:100%;margin-top:14px" onclick="entrar()">Entrar</button><div class="msg" id="m" style="color:#B91C1C"></div></div></div>';
+  get({ api: 'sep_nomes' }).then(function (d) {
+    var ns = (d && d.nomes) || [];
+    $('u').innerHTML = ns.map(function (n) { return '<option' + (/^luiz/i.test(n) ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
+  }).catch(function () { $('m').textContent = 'Sem internet. Tente de novo.'; });
+  $('s').addEventListener('keydown', function (e) { if (e.key === 'Enter') entrar(); });
+}
+function entrar() {
+  var nome = $('u').value, senha = $('s').value.replace(/\s+/g, '');
+  if (!senha) { $('m').textContent = 'Digite a senha.'; return; }
+  $('be').disabled = true; $('m').textContent = '';
+  get({ api: 'sep_sal', nome: nome }).then(function (d) {
+    if (!d.ok) throw new Error('Usuário não encontrado.');
+    return pbkdf2(senha, d.sal);
+  }).then(function (h) { return post({ acao: 'sep_login', nome: nome, h: h }); }).then(function (r) {
+    if (!r.ok) throw new Error(r.erro === 'senha' ? 'Senha errada.' : 'Não consegui entrar.');
+    if (r.local !== 'Tudo') throw new Error('Esta página é só do Luiz.');
+    S.t = r.t; S.nome = r.nome; localStorage.setItem('carw_t', r.t); localStorage.setItem('carw_nome', r.nome);
+    iniciar();
+  }).catch(function (e) { $('be').disabled = false; $('m').textContent = e.message || 'Sem internet. Tente de novo.'; });
+}
+function sair() { if (!confirm('Sair?')) return; localStorage.removeItem('carw_t'); S.t = ''; telaEntrar(); }
+
+// ------------------------------------------------------------------ dados
+function iniciar() {
+  $('app').innerHTML = topo() + '<div class="wrap"><div class="abas" id="abas"></div><div id="corpo">Carregando…</div></div>';
+  get({ api: 'sep_nomes' }).then(function (d) { S.nomes = (d && d.nomes) || []; if (S.aba === 'regras') desenhar(); }).catch(function () {});
+  atualizar(); clearInterval(S.timer); S.timer = setInterval(atualizar, 8000);
+}
+function atualizar() {
+  return get({ api: 'sep_lista', t: S.t }).then(function (d) {
+    if (!d.ok) { if (d.erro === 'sessao') { localStorage.removeItem('carw_t'); S.t = ''; telaEntrar(); } return; }
+    var ps = (d.pedidos || []).filter(function (p) { return p.carreg; });
+    var c0 = ps.filter(function (p) { return p.vazio; })[0];
+    S.cfg = c0 && c0.cfg ? c0.cfg : S.cfg;
+    S.peds = ps.filter(function (p) { return !p.vazio; });
+    S.em = d.em;
+    if (!S.vis && S.cfg) S.vis = JSON.parse(JSON.stringify(S.cfg.visual));
+    if (!S.regras && S.cfg) S.regras = { app: S.cfg.app, grupos: S.cfg.grupos };
+    // o que mandei e o servidor ja aplicou sai de "enviado"
+    Object.keys(S.enviados).forEach(function (k) { if (Date.now() - S.enviados[k] > 90000) delete S.enviados[k]; });
+    var st = $('st'); if (st) st.textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR').slice(0, 5);
+    if (!(S.aba === 'regras' || S.aba === 'visual') || !$('corpo').dataset.ok) desenhar();
+  }).catch(function () { var st = $('st'); if (st) st.textContent = 'Sem internet…'; });
+}
+function cmd(o, aviso) {
+  S.enviados[o.a + (o.n || '')] = Date.now();
+  return post({ acao: 'sep_feito', t: S.t, pedidos: ['CMD ' + JSON.stringify(o)] }).then(function (r) {
+    if (!r.ok) throw new Error();
+    toast(aviso || 'Enviado. Em alguns segundos aparece.');
+    setTimeout(atualizar, 6000); setTimeout(atualizar, 14000);
+  }).catch(function () { delete S.enviados[o.a + (o.n || '')]; toast('Sem internet: não foi. Tente de novo.'); });
+}
+
+// ------------------------------------------------------------------ telas
+function abas() {
+  var a = [['lista', 'Lista do dia'], ['regras', 'Regras'], ['visual', 'Aparência']];
+  $('abas').innerHTML = a.map(function (x) { return '<button class="' + (S.aba === x[0] ? 'on' : '') + '" onclick="irAba(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('');
+}
+function irAba(a) { S.aba = a; $('corpo').dataset.ok = ''; desenhar(); }
+function desenhar() {
+  abas();
+  if (!S.cfg) { $('corpo').innerHTML = '<div class="cx">Esperando o servidor mandar os dados do Carregamento… (a Logística do servidor precisa estar com a versão nova)</div>'; return; }
+  if (S.aba === 'lista') telaLista(); else if (S.aba === 'regras') telaRegras(); else telaVisual();
+}
+function itensHtml(its) { return '<ul>' + (its || []).map(function (i) { return '<li>' + esc(i.q) + ' ' + esc(i.u) + ' · ' + esc(i.n) + '</li>'; }).join('') + '</ul>'; }
+function telaLista() {
+  var h = '<div class="cx"><h2>Para carregar agora (' + S.peds.length + ')</h2><p class="sub">É o que está no celular do ' +
+    esc(S.cfg.app.split(',').map(primeiro).join(', ')) + '. A lista se atualiza sozinha a cada 8 segundos.</p>';
+  if (!S.peds.length) h += '<p class="sub">Nada para carregar.</p>';
+  S.peds.forEach(function (p) {
+    var env = S.enviados['tirar' + p.num] || S.enviados['carr' + p.num];
+    h += '<div class="ped"><div class="cab">Pedido ' + esc(p.num) + ' · ' + esc(p.cliente) + '</div><div class="li">' +
+      [p.vendedor ? 'Vendedor · ' + esc(primeiro(p.vendedor)) : '', p.data ? 'Feito às ' + esc(String(p.data).slice(11, 16)) : '', p.pag ? esc(p.pag) : ''].filter(Boolean).join(' · ') + '</div>' +
+      itensHtml(p.itens) + (p.obs ? '<div class="li" style="background:#FEF3C7;border-radius:8px;padding:6px;margin-top:6px;color:#1F2937">' + esc(p.obs) + '</div>' : '') +
+      (env ? '<div class="pend">Enviado… atualizando</div>' : '<div class="acoes"><button class="bt v" onclick="carregado(\'' + esc(p.num) + '\')">Carregado</button>' +
+        '<button class="bt r" onclick="tirar(\'' + esc(p.num) + '\')">Tirar da lista (não toca mais)</button></div>') + '</div>';
+  });
+  h += '</div><div class="cx"><h2>Pôr um pedido na lista</h2><p class="sub">Pedido que não entrou sozinho (outro produto, ou não era retira na loja). O celular toca na hora.</p>' +
+    '<div style="display:flex;gap:8px;max-width:420px"><input id="pn" class="campo" inputmode="numeric" placeholder="Nº do pedido"><button class="bt" onclick="porPedido()">Pôr</button></div>' +
+    '<div class="sub" style="margin-top:6px">O pedido precisa estar na Logística. Vai só o material da regra; se não tiver nenhum, vai o pedido todo.</div></div>';
+  var hist = (S.cfg.hist || []).filter(function (x) { return x.feito || x.tirado; });
+  h += '<div class="cx"><h2>Hoje e ontem</h2><p class="sub">Tudo o que passou pelo Carregamento.</p><table><tr><th>Pedido</th><th>Cliente</th><th>Material</th><th>Entrou</th><th>Situação</th><th></th></tr>' +
+    (S.cfg.hist || []).map(function (x) {
+      var sit = x.tirado ? '<span class="tag ti">Tirado ' + esc(x.feito) + '</span>' : x.feito ? '<span class="tag ok">Carregado ' + esc(x.feito) + (x.por ? ' · ' + esc(primeiro(x.por)) : '') + '</span>' : '<span class="tag pe">Na lista</span>';
+      if (x.manual) sit += ' <span class="tag ma">posto à mão</span>';
+      var bt = (x.feito || x.tirado) ? (S.enviados['voltar' + x.n] ? '<span class="pend">Enviado…</span>' : '<button class="bt c" onclick="voltar(\'' + esc(x.n) + '\')">Voltar para a lista</button>') : '';
+      return '<tr><td><b>' + esc(x.n) + '</b></td><td>' + esc(x.cli) + '<div class="li" style="color:#6B7280;font-size:12px">' + esc(x.vend) + '</div></td><td>' + esc(x.it) + '</td><td>' +
+        esc(x.dia.slice(8, 10) + '/' + x.dia.slice(5, 7)) + ' ' + esc(x.h) + '</td><td>' + sit + '</td><td>' + bt + '</td></tr>';
+    }).join('') + '</table>' + (hist.length || (S.cfg.hist || []).length ? '' : '<p class="sub">Nada ainda.</p>') + '</div>';
+  $('corpo').innerHTML = h;
+}
+function carregado(n) {
+  if (!confirm('Pedido ' + n + ' carregado?')) return;
+  S.enviados['carr' + n] = Date.now(); telaLista();
+  post({ acao: 'sep_feito', t: S.t, pedidos: ['C' + n] }).then(function (r) { if (!r.ok) throw new Error(); toast('Pedido ' + n + ' carregado.'); setTimeout(atualizar, 6000); })
+    .catch(function () { delete S.enviados['carr' + n]; toast('Sem internet: não foi.'); telaLista(); });
+}
+function tirar(n) { if (!confirm('Tirar o pedido ' + n + ' da lista? O celular não toca mais por ele.')) return; cmd({ a: 'tirar', n: n }, 'Tirando o pedido ' + n + '…'); telaLista(); }
+function voltar(n) { if (!confirm('Voltar o pedido ' + n + ' para a lista? O celular toca de novo.')) return; cmd({ a: 'voltar', n: n }, 'Voltando o pedido ' + n + '…'); telaLista(); }
+function porPedido() {
+  var n = ($('pn').value || '').replace(/\D/g, '');
+  if (!n) { toast('Digite o número do pedido.'); return; }
+  cmd({ a: 'por', n: n }, 'Pondo o pedido ' + n + '… aparece em alguns segundos (se ele estiver na Logística).');
+  $('pn').value = '';
+}
+
+// regras
+function telaRegras() {
+  var R = S.regras, apps = R.app.split(',').map(semAc).filter(Boolean), grs = R.grupos.split(',').map(semAc).filter(Boolean);
+  var nomes = S.nomes.map(function (n) { return semAc(n).split(' ')[0]; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+  apps.forEach(function (a) { if (nomes.indexOf(a) < 0) nomes.push(a); });
+  var todos = (S.cfg.grupos_todos || []).slice(); grs.forEach(function (g) { if (todos.map(semAc).indexOf(g) < 0) todos.push(g); });
+  $('corpo').dataset.ok = '1';
+  $('corpo').innerHTML = '<div class="cx"><h2>Quem recebe o aviso</h2><p class="sub">O celular de quem estiver marcado toca quando chegar carregamento (precisa ter o app instalado e ter entrado).</p>' +
+    '<div class="chips">' + nomes.map(function (n) { var on = apps.indexOf(n) >= 0; return '<label class="' + (on ? 'on' : '') + '"><input type="checkbox" data-n="' + esc(n) + '"' + (on ? ' checked' : '') + ' onchange="marcaApp(this)">' + esc(primeiro(n)) + '</label>'; }).join('') + '</div></div>' +
+    '<div class="cx"><h2>Quais produtos entram</h2><p class="sub">Grupos de produto do UniPlus. Pedido de <b>retira na loja</b> com algum produto destes grupos vai para o Carregamento (telha translúcida fica sempre de fora). Marcados: <b id="ng">' + grs.length + '</b></p>' +
+    '<input class="campo" id="bg" placeholder="Procurar grupo… (ex.: CIMENTO, ARGAMASSA)" oninput="filtraG()" style="margin-bottom:8px">' +
+    '<div class="grade" id="gr">' + todos.sort(function (a, b) { var x = grs.indexOf(semAc(a)) >= 0, y = grs.indexOf(semAc(b)) >= 0; return x === y ? a.localeCompare(b) : (x ? -1 : 1); }).map(function (g) {
+      var on = grs.indexOf(semAc(g)) >= 0; return '<label class="' + (on ? 'on' : '') + '"><input type="checkbox" data-g="' + esc(semAc(g)) + '"' + (on ? ' checked' : '') + ' onchange="marcaG(this)"> ' + esc(g) + '</label>';
+    }).join('') + '</div>' +
+    '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="bt" onclick="salvarRegras()">Salvar regras</button><button class="bt c" onclick="S.regras=null;S.regras={app:S.cfg.app,grupos:S.cfg.grupos};telaRegras()">Desfazer</button></div>' +
+    '<div class="sub" style="margin-top:8px">Ao salvar, os pedidos de hoje são conferidos de novo com a regra nova. Os que entrarem e tiverem mais de 30 minutos entram como já carregados (não tocam).</div></div>';
+}
+function marcaApp(el) {
+  el.parentNode.className = el.checked ? 'on' : '';
+  S.regras.app = Array.prototype.map.call(document.querySelectorAll('[data-n]:checked'), function (x) { return x.dataset.n; }).join(',');
+}
+function marcaG(el) {
+  el.parentNode.className = el.checked ? 'on' : '';
+  var atual = S.regras.grupos.split(',').map(semAc).filter(Boolean), g = el.dataset.g;
+  if (el.checked && atual.indexOf(g) < 0) atual.push(g); if (!el.checked) atual = atual.filter(function (x) { return x !== g; });
+  S.regras.grupos = atual.join(','); $('ng').textContent = atual.length;
+}
+function filtraG() { var q = semAc($('bg').value); Array.prototype.forEach.call($('gr').children, function (l) { l.style.display = !q || semAc(l.textContent).indexOf(q) >= 0 ? '' : 'none'; }); }
+function salvarRegras() {
+  if (!S.regras.app) { toast('Marque pelo menos uma pessoa.'); return; }
+  if (!S.regras.grupos) { toast('Marque pelo menos um grupo de produto.'); return; }
+  cmd({ a: 'regras', app: S.regras.app, grupos: S.regras.grupos }, 'Regras enviadas. Valem em alguns segundos.');
+}
+
+// aparencia
+var CORES = ['#C2410C', '#DC2626', '#B91C1C', '#D97706', '#15803D', '#0F766E', '#1D4ED8', '#7C3AED', '#BE185D', '#1F2937'];
+function telaVisual() {
+  var V = S.vis;
+  $('corpo').dataset.ok = '1';
+  $('corpo').innerHTML = '<div class="vis"><div class="cx"><h2>Aparência do app</h2><p class="sub">Muda no celular do Fagner sozinho, em alguns segundos (não precisa instalar de novo).</p>' +
+    '<label class="lbl">Cor</label><div class="cores">' + CORES.map(function (c) { return '<button style="background:' + c + '" class="' + (V.cor.toUpperCase() === c ? 'on' : '') + '" onclick="vSet(\'cor\',\'' + c + '\')"></button>'; }).join('') +
+    '<input type="color" value="' + esc(V.cor) + '" oninput="vSet(\'cor\',this.value,1)" title="Outra cor"></div>' +
+    '<label class="lbl">Título do alarme</label><input class="campo" maxlength="30" value="' + esc(V.titulo) + '" oninput="vSet(\'titulo\',this.value,1)">' +
+    '<label class="lbl">Texto do botão do alarme</label><input class="campo" maxlength="30" value="' + esc(V.botao) + '" oninput="vSet(\'botao\',this.value,1)">' +
+    '<label class="lbl">Tamanho da letra</label><select class="campo" onchange="vSet(\'letra\',parseFloat(this.value))">' +
+      [[0.9, 'Pequena'], [1, 'Normal'], [1.2, 'Grande'], [1.4, 'Muito grande'], [1.7, 'Enorme']].map(function (x) { return '<option value="' + x[0] + '"' + (Math.abs(V.letra - x[0]) < .05 ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
+    '<label class="lbl">Tempo tocando (se ninguém apertar o botão)</label><select class="campo" onchange="vSet(\'minutos\',parseInt(this.value))">' +
+      [1, 2, 3, 5, 10].map(function (m) { return '<option value="' + m + '"' + (V.minutos === m ? ' selected' : '') + '>' + m + ' minuto' + (m > 1 ? 's' : '') + '</option>'; }).join('') + '</select>' +
+    '<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="bt" onclick="salvarVisual()">Salvar aparência</button>' +
+    '<button class="bt c" onclick="S.vis=JSON.parse(JSON.stringify(S.cfg.visual));telaVisual()">Desfazer</button>' +
+    '<button class="bt c" onclick="S.vis={cor:\'#C2410C\',titulo:\'CARREGAMENTO\',botao:\'VI, VOU CARREGAR\',letra:1,minutos:3};telaVisual()">Voltar ao original</button></div>' +
+    '<div class="sub" style="margin-top:10px">O som é o áudio “Carregamento” (ElevenLabs). Para trocar o som, mande o áudio novo para o Claude.</div></div>' +
+    '<div class="cx"><h2>Como fica</h2><div class="cels" id="prev"></div></div></div>';
+  previa();
+}
+function vSet(k, v, semRedesenho) { S.vis[k] = v; if (semRedesenho) previa(); else telaVisual(); }
+function escura(c) { var n = parseInt(c.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; return 'rgb(' + [r, g, b].map(function (x) { return Math.round(x * .75); }).join(',') + ')'; }
+function previa() {
+  var V = S.vis, L = V.letra, k = V.cor, ke = escura(k);
+  var p = S.peds[0] || { num: '515802', cliente: 'JOSÉ DA SILVA', vendedor: 'Victor', data: '2026-12-18 14:09', itens: [{ q: '20', u: 'SC', n: 'AREIA MÉDIA ENSACADA' }, { q: '500', u: 'UN', n: 'TIJOLO 8 FUROS' }] };
+  var its = (p.itens || []).map(function (i) { return esc(i.q + ' ' + i.u + ' · ' + i.n); }).join('<br>');
+  $('prev').innerHTML =
+    '<div><div class="cel"><div class="barra"><span>14:10</span><span>87%</span></div><div class="ct"><img src="../separacao/logo.png" style="width:130px;display:block;margin:0 auto">' +
+    '<div style="font-size:17px;font-weight:800;margin-top:10px">Olá, Fagner</div><div style="color:#15803D;font-weight:700;font-size:10px;margin-top:2px">Carregamento LIGADO: pode apagar a tela.</div>' +
+    '<div style="color:' + k + ';font-weight:800;font-size:14px;margin-top:10px">Para carregar (1)</div>' +
+    '<div style="background:#fff;border:2px solid #FDBA74;border-radius:10px;padding:9px;margin-top:8px"><div style="color:' + ke + ';font-weight:800;font-size:' + (13 * L) + 'px">Pedido ' + esc(p.num) + ' · ' + esc(p.cliente) + '</div>' +
+    '<div style="color:#6B7280;font-size:10px">Vendedor · ' + esc(primeiro(p.vendedor)) + '</div><div style="font-weight:800;font-size:' + (13.5 * L) + 'px;margin-top:6px;line-height:1.45">' + its + '</div>' +
+    '<div style="background:#15803D;color:#fff;border-radius:9px;text-align:center;padding:9px;font-weight:800;margin-top:8px">Carregado</div></div>' +
+    '<div style="background:#fff;color:' + k + ';border-radius:9px;text-align:center;padding:9px;font-weight:800;margin-top:8px">Testar o som</div></div></div><div class="cap">Tela do dia a dia</div></div>' +
+    '<div><div class="cel"><div class="barra" style="background:' + ke + '"><span>14:09</span><span>87%</span></div><div class="al" style="background:' + k + '">' +
+    '<div style="font-size:' + (26 * L) + 'px;font-weight:900;line-height:1.1;word-break:break-word">' + esc(V.titulo) + '</div>' +
+    '<div style="font-size:' + (14.5 * L) + 'px;font-weight:800;margin-top:12px">Pedido ' + esc(p.num) + ' · ' + esc(p.cliente) + '</div>' +
+    '<div style="font-size:' + (13 * L) + 'px;margin-top:8px;line-height:1.45">' + its + '</div>' +
+    '<div class="b" style="color:' + ke + ';font-size:' + (14 * L) + 'px">' + esc(V.botao) + '</div>' +
+    '<div style="font-size:10px;margin-top:16px;opacity:.85">toca por até ' + V.minutos + ' min</div></div></div><div class="cap">Alarme (acende sozinho)</div></div>';
+}
+function salvarVisual() { var V = S.vis; cmd({ a: 'visual', cor: V.cor, titulo: V.titulo, botao: V.botao, letra: V.letra, minutos: V.minutos }, 'Aparência enviada. O app do Fagner muda em alguns segundos.'); }
+
+if (S.t) iniciar(); else telaEntrar();
+</script>
+</body>
+</html>
