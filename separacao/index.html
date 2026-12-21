@@ -1050,7 +1050,7 @@ function cartaoCarreg() {
     av = '<button class="ligar" onclick="event.stopPropagation();ligarAvisos()">Ligar o som e o aviso</button>';
   if (!n) return '<div class="carc vaz"><div class="gt">CARREGAMENTO</div><div class="gs">Nenhum carregamento agora. Quando o vendedor fizer, o celular toca.</div>' + av + '</div>';
   return '<div class="carc" onclick="abrirCarreg()"><div class="gt">CARREGAMENTO (' + n + ')</div><div class="gs">' + n +
-    ' pedido(s) para carregar na porta da loja</div>' + av + '<div class="seta">›</div></div>';
+    ' pedido(s) para carregar nos pátios</div>' + av + '<div class="seta">›</div></div>';
 }
 function ligarAvisos() {
   somLiberar(); somCarregamento();
@@ -1061,7 +1061,7 @@ function abrirCarreg() { S.carregs.forEach(function (p) { S.carVistos[p.numero] 
 function telaCarreg() {
   S.tela = 'carreg';
   var h = topo(true) + '<div class="wrap"><button class="bt sec" style="margin:0 0 6px" onclick="telaInicio()">‹ Voltar</button>' +
-    '<h1>Carregamento</h1><p class="sub">Retira na loja: carregar na porta de fora da loja.</p>' + avisoLista();
+    '<h1>Carregamento</h1><p class="sub">Retira na loja: carregar nos pátios.</p>' + avisoLista();
   if (!S.carregs.length) h += '<div class="carc vaz"><div class="gt">Tudo carregado</div><div class="gs">Nenhum carregamento agora.</div></div>';
   S.carregs.forEach(function (p) {
     var dt = String(p.data || ''), hj = new Date().toISOString().slice(0, 10);
@@ -1161,7 +1161,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 10/12: o celular que deixa o app aberto ficava com a versao antiga. Ao abrir, ao voltar para o app e a cada
 // 5 min confere na internet se tem versao nova e recarrega sozinho (nunca no meio de uma separacao).
-var VERSAO_PAGINA = '2026-12-21a';
+var VERSAO_PAGINA = '2026-12-21b';
 function conferirVersao() {
   if (TESTE || (S.tela && ['inicio', 'roms', 'lista', 'carreg'].indexOf(S.tela) < 0) || $('carrov')) return;
   // 12/12: com o aviso de cancelado aberto tambem atualiza (o que nao teve Ciente volta a aparecer depois)
