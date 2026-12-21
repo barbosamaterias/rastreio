@@ -371,7 +371,11 @@ function chaveMand(p, locais) {
   var lb = locais.indexOf('Loja') >= 0 || locais.indexOf('Barracão') >= 0;
   // Luiz, 11/12: o login do Luiz (local 'Tudo') ve os romaneios de TODOS os separadores
   var tudo = S.local === 'Tudo' || (S.dados || {}).local === 'Tudo';
-  var ks = Object.keys(m).filter(function (k) { return ((k === 'Todos' && lb) || locais.indexOf(k) >= 0) && (tudo || !paraDe(p, k) || paraDe(p, k) === eu); });
+  // Luiz, 21/12: romaneio cujo local JA foi separado nao fica aparecendo (no login do Luiz ficavam romaneios de
+  // 14-15/12 so porque o pedido ainda tinha item de outro local, Barracao/Material bruto, fora daquele romaneio)
+  var falta = function (k) { var ls = k === 'Todos' ? ['Loja', 'Barracão'] : [k];
+    return (p.itens || []).some(function (i) { return ls.indexOf(i.local) >= 0 && !i.fora && (p.separados || []).indexOf(i.local) < 0; }); };
+  var ks = Object.keys(m).filter(function (k) { return ((k === 'Todos' && lb) || locais.indexOf(k) >= 0) && (tudo || !paraDe(p, k) || paraDe(p, k) === eu) && falta(k); });
   return ks.length ? ks[0] : chaveOutro(p, locais);
 }
 // locais dos itens que EU separo neste pedido (romaneio de outro local -> so os itens daquele local)
@@ -1225,7 +1229,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 10/12: o celular que deixa o app aberto ficava com a versao antiga. Ao abrir, ao voltar para o app e a cada
 // 5 min confere na internet se tem versao nova e recarrega sozinho (nunca no meio de uma separacao).
-var VERSAO_PAGINA = '2026-12-21c';
+var VERSAO_PAGINA = '2026-12-21d';
 function conferirVersao() {
   if (TESTE || (S.tela && ['inicio', 'roms', 'lista', 'carreg', 'hist'].indexOf(S.tela) < 0) || $('carrov')) return;
   // 12/12: com o aviso de cancelado aberto tambem atualiza (o que nao teve Ciente volta a aparecer depois)
