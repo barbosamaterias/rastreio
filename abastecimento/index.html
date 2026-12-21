@@ -183,7 +183,7 @@ function veiculo(p) { return ((S.d || {}).veiculos || []).filter(function (v) { 
 function novo() {
   var d = S.d || {};
   S.f = { uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), placa: d.placa || '', motorista: '', km: '', foto_painel: '',
-          bomba: (d.bombas || [])[0] || '', marcador: '', litros: '', valor: '', foto_bomba: '', obs: '' };
+          bomba: 'Bomba da loja', marcador: '', litros: '', valor: '', foto_bomba: '', obs: '' };
   S.passo = 1; S.tela = 'form'; telaForm();
 }
 function kmAnterior(p) {
@@ -220,12 +220,10 @@ function telaForm(msg) {
       '<label class="lbl">Foto do painel <small>(mostrando o ' + (maq ? 'horímetro' : 'KM') + ')</small></label>' + campoFoto('foto_painel', 'Foto do painel') +
       '<button class="ok" onclick="passo2()">Continuar ›</button>';
   } else {
-    var posto = /posto/i.test(f.bomba);
+    // Luiz, 21/12: "e sempre bomba da loja" e "valor pago a gente nao precisa" -> sem escolha de bomba e sem valor
+    var posto = false;
     h += '<div class="ola" style="font-size:21px">Informações da bomba</div>' +
-      '<div class="sub">' + esc((v && v.nome) || f.placa) + ' · ' + (maq ? 'horímetro ' : 'KM ') + esc(n0(num(f.km))) + '</div>' +
-      '<label class="lbl">Bomba</label><div class="chips">' + (d.bombas || []).map(function (b) {
-        return '<button class="' + (b === f.bomba ? 'on' : '') + '" onclick="guardar();S.f.bomba=this.textContent;telaForm()">' + esc(b) + '</button>';
-      }).join('') + '</div>' +
+      '<div class="sub">' + esc((v && v.nome) || f.placa) + ' · ' + (maq ? 'horímetro ' : 'KM ') + esc(n0(num(f.km))) + ' · Bomba da loja</div>' +
       (posto ? '' : '<label class="lbl">Marcador da bomba <small>(número que aparece na bomba no fim)</small></label><input id="f_marcador" class="campo" inputmode="decimal" value="' + esc(f.marcador) + '" placeholder="Ex.: 88215">') +
       '<label class="lbl">Litros abastecidos</label><input id="f_litros" class="campo" inputmode="decimal" value="' + esc(f.litros) + '" placeholder="Ex.: 95,5">' +
       (posto ? '<label class="lbl">Valor pago (R$)</label><input id="f_valor" class="campo" inputmode="decimal" value="' + esc(f.valor) + '" placeholder="Ex.: 580,00">' : '') +
