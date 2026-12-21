@@ -1099,12 +1099,7 @@ function alarmeCarregamento(lista) {
           tag: 'carreg', renotify: true, requireInteraction: true, vibrate: [600, 200, 600, 200, 600], icon: LOGO });
       }).catch(function () {});
   } catch (e) {}
-  var vezes = 0;
-  (function toca() {
-    if (!$('carrov') || vezes >= 6) return;
-    vezes++; somCarregamento();
-    S.carTimer = setTimeout(toca, 9000);
-  })();
+  // Luiz, 21/12: "ficou apitando varias vezes" - quem toca agora e o app do Carregamento; aqui so aparece o aviso
 }
 function fecharCarrov() { var o = $('carrov'); if (o) o.remove(); if (S.carTimer) clearTimeout(S.carTimer); }
 function somCarregamento() {
@@ -1166,7 +1161,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 10/12: o celular que deixa o app aberto ficava com a versao antiga. Ao abrir, ao voltar para o app e a cada
 // 5 min confere na internet se tem versao nova e recarrega sozinho (nunca no meio de uma separacao).
-var VERSAO_PAGINA = '2026-12-18d';
+var VERSAO_PAGINA = '2026-12-21a';
 function conferirVersao() {
   if (TESTE || (S.tela && ['inicio', 'roms', 'lista', 'carreg'].indexOf(S.tela) < 0) || $('carrov')) return;
   // 12/12: com o aviso de cancelado aberto tambem atualiza (o que nao teve Ciente volta a aparecer depois)
