@@ -84,22 +84,27 @@ function fetchT(url, op, ms) {
 }
 function get(q) { if (TESTE) return Promise.resolve(teste(q)); return fetchT(API + '?' + new URLSearchParams(q).toString(), {}, 30000); }
 function post(o) { if (TESTE) return new Promise(function (ok) { setTimeout(function () { ok(teste(o)); }, 500); }); return fetchT(API, { method: 'POST', body: JSON.stringify(o) }, 90000); }
-function sha256(txt) {
-  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)).then(function (b) {
-    return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
-  });
+// Luiz, 21/12: quem entra = Isaias, Rogerio e Luiz, com a senha da Logistica (mesmo calculo do app da Frota)
+function hexBytes(h) { var a = new Uint8Array(h.length / 2); for (var i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
+function bytesHex(b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+function pbkdf2(senha, sal) {
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+    return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: hexBytes(sal), iterations: 200000, hash: 'SHA-256' }, k, 256);
+  }).then(bytesHex);
 }
+var NOMES = [];
 
 // ------------------------------------------------------------------ dados de teste (?teste)
 var T_SEQ = 41;
 function teste(q) {
-  var dados = { ok: true, nome: 'MARIO DA SILVA', placa: 'ABC1D23', bombas: ['Bomba da loja', 'Posto'],
+  var dados = { ok: true, nome: 'Isaías', placa: '', bombas: ['Bomba da loja', 'Posto'],
+    motoristas: ['MARIO DA SILVA', 'FABIANO SOUZA'], placa_motorista: {'MARIO DA SILVA': 'ABC1D23'},
     veiculos: [{placa: 'ABC1D23', nome: 'ABC1D23 - Basculante Mercedes', maquina: false}, {placa: 'XYZ9E87', nome: 'XYZ9E87 - Caminhão baú', maquina: false},
                {placa: 'EMP01', nome: 'EMP01 - Empilhadeira', maquina: true}],
     km_placas: {ABC1D23: 152300}, ult: {ABC1D23: {km: 152100, em: new Date(Date.now() - 4 * 86400000).toISOString(), litros: 95}},
     meus: [{id: 'AB1', em: new Date(Date.now() - 4 * 86400000).toISOString(), motorista: 'MARIO DA SILVA', placa: 'ABC1D23', veiculo: 'ABC1D23 - Basculante Mercedes',
-            km: 152100, bomba: 'Bomba da loja', marcador: '88120', litros: 95, valor: '', obs: '', ticket: 40}] };
-  if (q.api === 'ab_nomes') return { ok: true, nomes: [{nome: 'MARIO DA SILVA', usuario: 'MARIO'}] };
+            km: 152100, bomba: 'Bomba da loja', marcador: '88120', litros: 95, valor: '', obs: '', ticket: 40, quem: 'Rogério'}] };
+  if (q.api === 'ab_nomes') return { ok: true, nomes: [{nome: 'Isaías', sal: '00'}, {nome: 'Luiz', sal: '00'}, {nome: 'Rogério', sal: '00'}] };
   if (q.acao === 'ab_login') { dados.t = 'teste'; return dados; }
   if (q.acao === 'ab_dados') return dados;
   if (q.acao === 'ab_registrar') return { ok: true, id: 'ABteste', ticket: ++T_SEQ, em: new Date().toISOString() };
@@ -113,24 +118,29 @@ function topo(sair) {
     '<img src="../separacao/logo.png" alt="Comercial Barbosa"><div class="app">ABASTECIMENTO</div></div>';
 }
 function telaLogin(msg) {
-  $('app').innerHTML = topo(false) + '<div class="cor"><div class="ola">Entrar</div><div class="sub">Use o mesmo usuário e senha do app do motorista.</div>' +
-    '<label class="lbl">Usuário</label><input id="u" class="campo" autocomplete="username" autocapitalize="characters" placeholder="Ex.: MARIO">' +
+  $('app').innerHTML = topo(false) + '<div class="cor"><div class="ola">Entrar</div><div class="sub">Mesmo usuário e senha da Logística.</div>' +
+    '<label class="lbl">Usuário</label><select id="u" class="campo"><option value="">Carregando…</option></select>' +
     '<label class="lbl">Senha</label><input id="s" class="campo" type="password" autocomplete="current-password">' +
     '<button class="ok" id="be" onclick="entrar()">Entrar</button><div class="msg" id="msg">' + esc(msg || '') + '</div></div>';
   $('s').addEventListener('keydown', function (e) { if (e.key === 'Enter') entrar(); });
+  get({ api: 'ab_nomes' }).then(function (r) {
+    NOMES = r.nomes || [];
+    var ult = localStorage.getItem('ab_ultimo_nome') || '';
+    $('u').innerHTML = '<option value="">Escolha o seu nome</option>' + NOMES.map(function (m) {
+      return '<option' + (m.nome === ult ? ' selected' : '') + '>' + esc(m.nome) + '</option>';
+    }).join('');
+  }).catch(function () { $('msg').textContent = 'Sem internet. Ligue os dados móveis e abra de novo.'; });
 }
 function entrar() {
-  var u = semAc($('u').value), s = $('s').value.trim();
-  if (!u || !s) { $('msg').textContent = 'Digite o usuário e a senha.'; return; }
+  var nome = $('u').value, s = $('s').value.replace(/\s+/g, ''), m = NOMES.filter(function (x) { return x.nome === nome; })[0];
+  if (!nome || !m) { $('msg').textContent = 'Escolha o seu nome.'; return; }
+  if (!s) { $('msg').textContent = 'Digite a senha.'; return; }
   $('be').disabled = true; $('msg').style.color = '#6E7781'; $('msg').textContent = 'Conferindo…';
-  get({ api: 'ab_nomes' }).then(function (r) {
-    var cands = (r.nomes || []).filter(function (m) { return semAc(m.nome) === u || (u.indexOf(' ') < 0 && semAc(m.usuario) === u); });
-    if (!cands.length) throw new Error('Usuário não encontrado. Peça para a logística cadastrar você (Cadastros › Motoristas).');
-    return Promise.all(cands.map(function (m) { return sha256('BARBOSA|' + m.nome + '|' + s).then(function (h) { return { nome: m.nome, h: h }; }); }));
-  }).then(function (cands) {
-    return post({ acao: 'ab_login', cands: cands });
+  pbkdf2(s, m.sal).then(function (h) {
+    return post({ acao: 'ab_login', nome: nome, h: h });
   }).then(function (r) {
-    if (!r.ok) throw new Error('Senha errada. Confira com a logística.');
+    if (!r.ok) throw new Error(r.erro === 'senha' ? 'Senha errada (é a mesma da Logística).' : 'Usuário sem acesso ao abastecimento.');
+    localStorage.setItem('ab_ultimo_nome', nome);
     S.t = r.t; S.nome = r.nome; S.d = r;
     localStorage.setItem('ab_t', r.t); localStorage.setItem('ab_nome', r.nome); localStorage.setItem('ab_d', JSON.stringify(r));
     irInicio();
@@ -160,10 +170,11 @@ function telaInicio() {
     '<div class="sub">Abasteceu? Registre aqui.</div></div><div class="dt">' + esc(hoje()) + '</div></div>' +
     (pend.length ? '<div class="pend">⚠ ' + pend.length + ' abastecimento(s) ainda não enviado(s) — sem internet. <button class="sec" onclick="reenviar()">Enviar agora</button></div>' : '') +
     '<button class="grande" onclick="novo()">⛽ Registrar abastecimento</button>' +
-    '<div class="rot">Meus abastecimentos</div>' +
+    '<div class="rot">Últimos abastecimentos</div>' +
     (meus.length ? meus.map(function (o, i) {
       return '<div class="tk" onclick="verTicket(' + i + ')"><div><b>Ticket nº ' + esc(o.ticket) + '</b><div class="li">' + esc(dataBR(o.em)) + ' ' + esc(horaBR(o.em)) +
-        ' · ' + esc(o.veiculo || o.placa) + '</div><div class="li">KM ' + esc(n0(o.km)) + (o.bomba ? ' · ' + esc(o.bomba) : '') + '</div></div><div class="lt">' + esc(n2(o.litros)) + ' L</div></div>';
+        ' · ' + esc(o.veiculo || o.placa) + '</div><div class="li">' + (o.motorista ? esc(primeiro(o.motorista)) + ' · ' : '') + 'KM ' + esc(n0(o.km)) +
+        (o.bomba ? ' · ' + esc(o.bomba) : '') + (o.quem ? ' · por ' + esc(o.quem) : '') + '</div></div><div class="lt">' + esc(n2(o.litros)) + ' L</div></div>';
     }).join('') : '<div class="vazio">Nenhum abastecimento registrado ainda.</div>') + '</div>';
 }
 
@@ -171,7 +182,7 @@ function telaInicio() {
 function veiculo(p) { return ((S.d || {}).veiculos || []).filter(function (v) { return v.placa === p; })[0] || null; }
 function novo() {
   var d = S.d || {};
-  S.f = { uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), placa: d.placa || '', km: '', foto_painel: '',
+  S.f = { uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), placa: d.placa || '', motorista: '', km: '', foto_painel: '',
           bomba: (d.bombas || [])[0] || '', marcador: '', litros: '', valor: '', foto_bomba: '', obs: '' };
   S.passo = 1; S.tela = 'form'; telaForm();
 }
@@ -187,7 +198,13 @@ function campoFoto(k, titulo) {
 }
 function guardar() {
   ['km', 'marcador', 'litros', 'valor', 'obs'].forEach(function (k) { if ($('f_' + k)) S.f[k] = $('f_' + k).value; });
-  if ($('f_placa')) S.f.placa = $('f_placa').value;
+  if ($('f_mot')) S.f.motorista = $('f_mot').value;
+  if ($('f_placa') && $('f_placa').value !== S.f.placa) {
+    S.f.placa = $('f_placa').value;
+    // trocou o caminhao: o motorista dele (cadastro / carga de hoje) ja vem escolhido
+    var pm = (S.d || {}).placa_motorista || {}, dono = Object.keys(pm).filter(function (k) { return pm[k] === S.f.placa; })[0];
+    if (dono) S.f.motorista = dono;
+  }
 }
 function telaForm(msg) {
   var d = S.d || {}, f = S.f, v = veiculo(f.placa), maq = v && v.maquina, ant = kmAnterior(f.placa), h = '';
@@ -196,6 +213,8 @@ function telaForm(msg) {
     h += '<div class="ola" style="font-size:21px">Caminhão e ' + (maq ? 'horímetro' : 'quilometragem') + '</div>' +
       '<label class="lbl">Caminhão / máquina</label><select id="f_placa" class="campo" onchange="guardar();telaForm()"><option value="">Escolha…</option>' +
       (d.veiculos || []).map(function (x) { return '<option value="' + esc(x.placa) + '"' + (x.placa === f.placa ? ' selected' : '') + '>' + esc(x.nome) + '</option>'; }).join('') + '</select>' +
+      '<label class="lbl">Motorista ' + (maq ? '/ operador ' : '') + '<small>(quem vai usar)</small></label><select id="f_mot" class="campo"><option value="">' + (maq ? 'Sem motorista' : 'Escolha…') + '</option>' +
+      (d.motoristas || []).map(function (x) { return '<option' + (x === f.motorista ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' +
       '<label class="lbl">' + (maq ? 'Horímetro da máquina' : 'KM do painel') + '</label><input id="f_km" class="campo" inputmode="numeric" value="' + esc(f.km) + '" placeholder="' + (maq ? 'Ex.: 3520' : 'Ex.: 152430') + '">' +
       (ant ? '<div class="dica">Último registrado: ' + n0(ant) + '</div>' : '') +
       '<label class="lbl">Foto do painel <small>(mostrando o ' + (maq ? 'horímetro' : 'KM') + ')</small></label>' + campoFoto('foto_painel', 'Foto do painel') +
@@ -237,6 +256,7 @@ function passo2() {
   guardar();
   var f = S.f, v = veiculo(f.placa), km = num(f.km), ant = kmAnterior(f.placa);
   if (!f.placa) return telaForm('Escolha o caminhão.');
+  if (!f.motorista && !(v && v.maquina)) return telaForm('Escolha o motorista.');
   if (!(km > 0)) return telaForm('Digite o ' + (v && v.maquina ? 'horímetro' : 'KM do painel') + '.');
   if (!f.foto_painel) return telaForm('Tire a foto do painel.');
   if (ant && km < ant && !confirm('O ' + (v && v.maquina ? 'horímetro' : 'KM') + ' ' + n0(km) + ' é MENOR que o último registrado (' + n0(ant) + ').\n\nEstá certo?')) return;
@@ -255,6 +275,7 @@ function revisar() {
   var div = document.createElement('div'); div.className = 'fundo'; div.id = 'conf';
   div.innerHTML = '<div class="cx"><h3>Confere tudo?</h3><div class="sub">Depois de finalizar não dá para mudar (só a logística).</div><div class="res">' +
     '<div><span>Caminhão</span><b>' + esc((v && v.nome) || f.placa) + '</b></div>' +
+    (f.motorista ? '<div><span>Motorista</span><b>' + esc(f.motorista) + '</b></div>' : '') +
     '<div><span>' + (v && v.maquina ? 'Horímetro' : 'KM') + '</span><b>' + esc(n0(num(f.km))) + (rod ? ' <small style="color:#6E7781">(+' + n0(rod) + ')</small>' : '') + '</b></div>' +
     '<div><span>Bomba</span><b>' + esc(f.bomba) + '</b></div>' + (f.marcador && !posto ? '<div><span>Marcador</span><b>' + esc(f.marcador) + '</b></div>' : '') +
     '<div><span>Litros</span><b>' + esc(n2(lt)) + ' L</b></div>' + (posto && num(f.valor) ? '<div><span>Valor</span><b>' + rs(num(f.valor)) + '</b></div>' : '') +
@@ -264,7 +285,7 @@ function revisar() {
 }
 function corpo(f) {
   var v = veiculo(f.placa), posto = /posto/i.test(f.bomba);
-  return { acao: 'ab_registrar', t: S.t, uid: f.uid, placa: f.placa, veiculo: (v && v.nome) || f.placa, km: String(Math.round(num(f.km))),
+  return { acao: 'ab_registrar', t: S.t, uid: f.uid, placa: f.placa, motorista: f.motorista || '', veiculo: (v && v.nome) || f.placa, km: String(Math.round(num(f.km))),
            bomba: f.bomba, marcador: posto ? '' : String(f.marcador).trim(), litros: String(num(f.litros)), valor: posto && num(f.valor) ? String(num(f.valor)) : '',
            obs: String(f.obs || '').trim(),
            fotos: [{ tipo: 'Painel', img: f.foto_painel }, { tipo: posto ? 'Bomba ou cupom' : 'Bomba', img: f.foto_bomba }].filter(function (x) { return x.img; }) };
@@ -275,7 +296,7 @@ function finalizar() {
   $('bf').disabled = true; $('msgc').style.color = '#6E7781'; $('msgc').textContent = 'Enviando… (as fotos podem levar alguns segundos)';
   post(c).then(function (r) {
     if (!r.ok) throw new Error(r.erro === 'sessao' ? 'Entre de novo no app (sessão vencida).' : 'Não gravou (' + (r.erro || 'erro') + '). Tente de novo.');
-    var tk = { ticket: r.ticket, em: r.em, motorista: S.nome, placa: c.placa, veiculo: c.veiculo, km: Number(c.km), km_ant: ant, bomba: c.bomba,
+    var tk = { ticket: r.ticket, em: r.em, motorista: c.motorista, quem: S.nome, placa: c.placa, veiculo: c.veiculo, km: Number(c.km), km_ant: ant, bomba: c.bomba,
                marcador: c.marcador, litros: Number(c.litros), valor: c.valor, obs: c.obs, maquina: !!(veiculo(f.placa) || {}).maquina };
     S.d = S.d || {}; S.d.meus = [tk].concat(S.d.meus || []); S.d.ult = S.d.ult || {}; S.d.ult[c.placa] = { km: tk.km, em: tk.em, litros: tk.litros };
     if ($('conf')) $('conf').remove();
@@ -309,13 +330,14 @@ function carregarLogo() {
 function desenharTicket(o) {
   return carregarLogo().then(function (logo) {
     var W = 720, maq = !!o.maquina || !!(veiculo(o.placa) || {}).maquina, rod = o.km_ant && o.km > o.km_ant ? o.km - o.km_ant : 0;
-    var linhas = [['Motorista', o.motorista], ['Caminhão', o.veiculo || o.placa], [maq ? 'Horímetro' : 'KM do painel', n0(o.km)]];
+    var linhas = [['Caminhão', o.veiculo || o.placa], ['Motorista', o.motorista || '-'], [maq ? 'Horímetro' : 'KM do painel', n0(o.km)]];
     if (rod) linhas.push([maq ? 'Horas desde o último abast.' : 'Rodou desde o último abast.', n0(rod) + (maq ? ' h' : ' km')]);
     linhas.push(['Bomba', o.bomba || '-']);
     if (o.marcador) linhas.push(['Marcador da bomba', o.marcador]);
     if (Number(o.valor)) linhas.push(['Valor', rs(o.valor)]);
     if (rod && !maq && o.litros) linhas.push(['Média', n2(rod / o.litros) + ' km/l']);
     if (o.obs) linhas.push(['Observação', o.obs]);
+    if (o.quem) linhas.push(['Lançado por', o.quem]);
     var H = 360 + linhas.length * 64 + 250, c = document.createElement('canvas'); c.width = W; c.height = H;
     var g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
@@ -345,7 +367,7 @@ function desenharTicket(o) {
 }
 function textoTicket(o) {
   return '⛽ *Ticket de abastecimento nº ' + String(o.ticket).padStart(5, '0') + '*\n' + dataBR(o.em) + ' às ' + horaBR(o.em) + '\n' +
-    'Motorista: ' + primeiro(o.motorista) + '\nCaminhão: ' + (o.veiculo || o.placa) + '\nKM: ' + n0(o.km) + '\nBomba: ' + (o.bomba || '-') +
+    'Caminhão: ' + (o.veiculo || o.placa) + (o.motorista ? '\nMotorista: ' + o.motorista : '') + '\nKM: ' + n0(o.km) + '\nBomba: ' + (o.bomba || '-') +
     (o.marcador ? ' (marcador ' + o.marcador + ')' : '') + '\nLitros: ' + n2(o.litros) + ' L' + (Number(o.valor) ? '\nValor: ' + rs(o.valor) : '') + '\n✔ Abastecimento concluído';
 }
 function mostrarTicket(o, novo_) {
