@@ -93,6 +93,16 @@ h1 { font-size:24px; margin:4px 0 2px; font-weight:700; }
 .toast { position:fixed; left:50%; bottom:calc(110px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#1F2328; color:#fff;
          padding:11px 16px; border-radius:12px; font-size:14px; z-index:10; max-width:90%; text-align:center; }
 .carreg { text-align:center; color:var(--cz); padding:30px; }
+.grande.hist { border-left:6px solid #475569; }
+.hfil { display:flex; gap:6px; flex-wrap:wrap; margin:12px 0 4px; }
+.hfil button { border:1px solid #CBD5E1; background:#fff; border-radius:18px; padding:7px 12px; font-size:14px; font-weight:600; color:#334155; }
+.hfil button.on { background:#1F2937; color:#fff; border-color:#1F2937; }
+.hcar { background:#fff; border:1px solid #E5E7EB; border-radius:10px; padding:10px 12px; margin:8px 0; }
+.hcar.ho { border-color:#FDBA74; background:#FFF7ED; } .hcar.hp { border-color:#FCD34D; }
+.hc1 { font-weight:800; font-size:15px; } .hc2 { color:#4B5563; font-size:13px; margin-top:2px; } .hc3 { font-size:13px; color:#374151; margin-top:4px; }
+.carp .pat { background:#EFF6FF; border:1px solid #BFDBFE; color:#1E3A8A; border-radius:8px; padding:8px 10px; margin:10px 0 0; font-size:14px; }
+.carp .pat b { color:#1E40AF; display:block; margin-bottom:3px; }
+.carp .out { color:#4B5563; font-size:13px; margin:10px 0 0; } .carp .out b { display:block; }
 /* destaque do tipo e do urgente (Luiz, 03/12) */
 .tipo { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:800; letter-spacing:.6px; padding:5px 10px; border-radius:8px; margin-bottom:6px; }
 .tipo.ent { background:var(--az); color:#fff; } .tipo.exp { background:var(--lj); color:#fff; } .tipo.loj { background:var(--rx); color:#fff; } .tipo.out { background:var(--cf); color:var(--tx); }
@@ -294,6 +304,8 @@ function atualizar(mostrar) {
     var cNovos = S.cancs.filter(function (p) { return !cancAntes[p.numero]; });
     // Luiz, 18/12: CARREGAMENTO (retira na loja com areia, tijolo, bloco, telha) - so para quem carrega (Fagner)
     var carr = d.pedidos.filter(function (p) { return p.carreg; });
+    S.histSep = ((carr.filter(function (p) { return p.numero === 'H0'; })[0] || {}).hist_sep) || S.histSep || [];
+    carr = carr.filter(function (p) { return p.numero !== 'H0'; });
     d.pedidos = d.pedidos.filter(function (p) { return !p.carreg; });
     S.souCarr = d.local === 'Tudo' || carr.some(function (p) { return souDoCarr(p, d); }) || S.souCarr === true;
     var exC = {}; carr.forEach(function (p) { exC[p.numero] = 1; });
@@ -323,6 +335,7 @@ function atualizar(mostrar) {
     if (S.tela === 'inicio' && document.activeElement && document.activeElement.id === 'busca') buscar(S.busca || '');
     else if (S.tela === 'inicio') telaInicio(); else if (S.tela === 'lista') telaLista(); else if (S.tela === 'roms') telaRoms();
     else if (S.tela === 'carreg') { var yc = window.scrollY; telaCarreg(); window.scrollTo(0, yc); }
+    else if (S.tela === 'hist') { var yh = window.scrollY; telaHist(); window.scrollTo(0, yh); }
     else if (mostrar) telaManifesto();
     else if (S.tela === 'manifesto' && mudouLib) {
       var y = window.scrollY; telaManifesto(); window.scrollTo(0, y);
@@ -427,7 +440,6 @@ function telaInicio() {
   h += '<input id="busca" class="campo" type="search" autocomplete="off" placeholder="🔎 Buscar pedido ou cliente" ' +
     'style="margin:14px 0 0" oninput="buscar(this.value)" value="' + esc(S.busca || '') + '"><div id="resBusca"></div><div id="corpoIni">';
   h += cancHtml(S.cancs || []);
-  if (S.souCarr) h += cartaoCarreg();
   // Luiz, 03/12 noite: um card so "Romaneios disponiveis"; tocando abre a lista dos romaneios
   var uR = 0; roms.forEach(function (r) { uR += r.peds.filter(function (p) { return p.prioridade === 'URGENTE'; }).length; });
   h += '<div class="rot">Romaneios</div>';
@@ -450,6 +462,12 @@ function telaInicio() {
       (u ? '<span class="urgb" style="margin:8px 0 0">' + u + ' URGENTE' + (u > 1 ? 'S' : '') + '</span>' : '') + '<div class="seta">›</div></div>';
   });
   if (nSel) h += '<button class="bt sec" onclick="abrirManifesto()">Continuar a separação (' + nSel + ' pedido(s))</button>';
+  // Luiz, 21/12: o Carregamento vai la para o final, embaixo do "Ainda nao liberados"; e uma aba Historico
+  if (S.souCarr) h += '<div class="rot">Carregamento</div>' + cartaoCarreg();
+  var nh = histMeu().filter(function (e) { return e.em.slice(0, 10) === hojeISO(); });
+  h += '<div class="rot">Histórico</div><div class="grande dis hist" onclick="abrirHist()"><div class="gt">Histórico</div>' +
+    '<div class="gs">O que você separou, carregou e as ocorrências · hoje: ' + nh.filter(function (e) { return e.k !== 'o'; }).length + ' pedido(s)' +
+    (nh.some(function (e) { return e.k === 'o'; }) ? ' · ' + nh.filter(function (e) { return e.k === 'o'; }).length + ' ocorrência(s)' : '') + '</div><div class="seta">›</div></div>';
   h += '</div></div>';
   $('app').innerHTML = h;
   if (S.busca) buscar(S.busca);
@@ -1070,8 +1088,54 @@ function telaCarreg() {
       '<div class="li">Feito ' + (dt.slice(0, 10) === hj ? 'hoje' : 'em ' + esc(dt.slice(8, 10) + '/' + dt.slice(5, 7))) + (dt.length > 11 ? ' às ' + esc(dt.slice(11, 16)) : '') + '</div>' +
       (p.pag ? '<div class="li">Pagamento · ' + esc(p.pag) + '</div>' : '') +
       '<ul>' + (p.itens || []).map(function (i) { return '<li><b>' + esc(i.q + ' ' + String(i.u || '').toLowerCase()) + '</b> ' + esc(i.n) + '</li>'; }).join('') + '</ul>' +
+      // Luiz, 21/12: o que e dos outros patios aparece, dizendo que NAO e ele que carrega
+      ((p.patios || []).length ? '<div class="pat"><b>Carregamento nos demais pátios · NÃO é você:</b>' + p.patios.map(function (i) {
+        return '<div>' + esc(i.q + ' ' + String(i.u || '').toLowerCase() + ' ' + i.n) + ' · <i>' + esc(i.l || '') + '</i></div>'; }).join('') + '</div>' : '') +
+      ((p.outros || []).length ? '<div class="out"><b>Também no pedido (não é do pátio):</b>' + p.outros.map(function (i) {
+        return '<div>' + esc(i.q + ' ' + String(i.u || '').toLowerCase() + ' ' + i.n) + (i.l ? ' · ' + esc(i.l) : '') + '</div>'; }).join('') + '</div>' : '') +
       (p.obs ? '<div class="ob">' + comLink(p.obs) + '</div>' : '') +
       '<button class="bok" onclick="carregado(\'' + esc(p.numero) + '\')">Carregado</button></div>';
+  });
+  $('app').innerHTML = h + '</div>';
+}
+// ------------------------------------------------------------------ Luiz, 21/12: HISTORICO
+// "o historico dos pedidos todos que eles separaram, das ocorrencias, de tudo que aconteceu ... quanto que eles
+// separaram, se eles abriram alguma ocorrencia". Vem da Logistica (ultimos 4 dias); o Luiz (Tudo) ve todos.
+function hojeISO() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
+function histMeu() {
+  var todos = (S.dados && S.dados.local === 'Tudo'), eu = semAcento(String(S.nome || '').split(' ')[0]);
+  return (S.histSep || []).filter(function (e) { return todos || semAcento(String(e.por || '').split(' ')[0]) === eu; });
+}
+function abrirHist() { S.histFil = S.histFil || 'tudo'; telaHist(); window.scrollTo(0, 0); }
+function telaHist() {
+  S.tela = 'hist';
+  var todos = S.dados && S.dados.local === 'Tudo', lista = histMeu(), f = S.histFil || 'tudo';
+  var h = topo(true) + '<div class="wrap"><button class="bt sec" style="margin:0 0 6px" onclick="telaInicio()">‹ Voltar</button>' +
+    '<h1>Histórico</h1><p class="sub">' + (todos ? 'Todos os separadores' : 'O que você fez') + ' · últimos 4 dias</p>' + avisoLista();
+  var n = { tudo: lista.length, s: 0, c: 0, o: 0 }; lista.forEach(function (e) { n[e.k]++; });
+  h += '<div class="hfil">' + [['tudo', 'Tudo'], ['s', 'Separados'], ['c', 'Carregados'], ['o', 'Ocorrências']].map(function (q) {
+    return '<button class="' + (f === q[0] ? 'on' : '') + '" onclick="S.histFil=\'' + q[0] + '\';telaHist()">' + q[1] + ' (' + n[q[0]] + ')</button>'; }).join('') + '</div>';
+  lista = lista.filter(function (e) { return f === 'tudo' || e.k === f; });
+  if (!lista.length) h += '<div class="vazio">Nada por aqui ainda.</div>';
+  var dia = '';
+  lista.forEach(function (e) {
+    var d = e.em.slice(0, 10);
+    if (d !== dia) {
+      dia = d; var dd = lista.filter(function (x) { return x.em.slice(0, 10) === d; });
+      var ped = {}; dd.forEach(function (x) { if (x.k !== 'o') ped[x.n] = 1; });
+      h += '<div class="rot">' + (d === hojeISO() ? 'Hoje' : esc(d.slice(8, 10) + '/' + d.slice(5, 7))) + ' · ' + Object.keys(ped).length + ' pedido(s)' +
+        (dd.some(function (x) { return x.k === 'o'; }) ? ' · ' + dd.filter(function (x) { return x.k === 'o'; }).length + ' ocorrência(s)' : '') + '</div>';
+    }
+    var quem = todos ? ' · ' + esc(String(e.por || '').split(' ')[0]) : '';
+    if (e.k === 'o') {
+      h += '<div class="hcar ho"><div class="hc1">⚠ Ocorrência · pedido ' + esc(e.n) + '</div><div class="hc2">' + esc(e.em.slice(11, 16)) + quem + ' · ' + esc(e.tipo) +
+        (e.sit && e.sit !== 'aberta' ? ' · ' + esc(e.sit) : '') + '</div><div class="hc3">' + esc(e.txt) + '</div></div>';
+      return;
+    }
+    var rot = e.k === 'c' ? (e.parcial ? '◐ Carregado PARCIAL' : '✔ Carregado') : '✔ Separado · ' + esc(e.loc);
+    h += '<div class="hcar' + (e.parcial ? ' hp' : '') + '"><div class="hc1">Pedido ' + esc(e.n) + ' · ' + esc(e.cli || '') + '</div>' +
+      '<div class="hc2">' + rot + ' às ' + esc(e.em.slice(11, 16)) + quem + ' · ' + e.q + ' item(ns)</div>' +
+      '<div class="hc3">' + (e.it || []).map(esc).join('<br>') + (e.q > (e.it || []).length ? '<br>…' : '') + '</div></div>';
   });
   $('app').innerHTML = h + '</div>';
 }
@@ -1161,9 +1225,9 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 // Luiz, 10/12: o celular que deixa o app aberto ficava com a versao antiga. Ao abrir, ao voltar para o app e a cada
 // 5 min confere na internet se tem versao nova e recarrega sozinho (nunca no meio de uma separacao).
-var VERSAO_PAGINA = '2026-12-21b';
+var VERSAO_PAGINA = '2026-12-21c';
 function conferirVersao() {
-  if (TESTE || (S.tela && ['inicio', 'roms', 'lista', 'carreg'].indexOf(S.tela) < 0) || $('carrov')) return;
+  if (TESTE || (S.tela && ['inicio', 'roms', 'lista', 'carreg', 'hist'].indexOf(S.tela) < 0) || $('carrov')) return;
   // 12/12: com o aviso de cancelado aberto tambem atualiza (o que nao teve Ciente volta a aparecer depois)
   fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
     var m = /VERSAO_PAGINA = '([^']+)'/.exec(t);
