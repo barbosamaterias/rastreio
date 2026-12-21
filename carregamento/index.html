@@ -205,7 +205,8 @@ function desenhar() {
   if (S.aba === 'cel') telaCel(); else if (S.aba === 'lista') telaLista(); else if (S.aba === 'regras') telaRegras(); else telaVisual();
 }
 var EXEMPLO = { exemplo: true, num: '000000', cliente: 'CLIENTE DE EXEMPLO', vendedor: 'VICTOR', data: '', pag: 'PIX',
-  obs: 'Cliente está no carro na porta', itens: [{ q: '10', u: 'SC', n: 'AREIA MÉDIA (ENSACADA 25KG)', l: 'Frente da loja' }, { q: '500', u: 'UN', n: 'TIJOLO 8 FUROS', l: 'Frente da loja' }, { q: '5', u: 'SC', n: 'CIMENTO CP II 50 KG', l: 'Barracão' }, { q: '20', u: 'PC', n: 'TELHA FIBROCIMENTO 5MM 2,44X1,10M', l: 'Fazendinha' }],
+  obs: 'Cliente está no carro na porta', itens: [{ q: '10', u: 'SC', n: 'AREIA MÉDIA (ENSACADA 25KG)' }, { q: '500', u: 'UN', n: 'TIJOLO 8 FUROS' }],
+  patios: [{ q: '5', u: 'SC', n: 'CIMENTO CP II 50 KG', l: 'Barracão' }, { q: '20', u: 'PC', n: 'TELHA FIBROCIMENTO 5MM 2,44X1,10M', l: 'Fazendinha' }],
   outros: [{ q: '2', u: 'UN', n: 'CARRINHO DE MÃO', l: 'Loja' }, { q: '1', u: 'GL', n: 'TINTA ACRÍLICA 18L BRANCO', l: 'Loja' }] };
 function hojeDt() {
   var s = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' }).split(', ');
@@ -298,7 +299,9 @@ function listaCel() {
     var dt = String(p.data || ''), li = [p.vendedor ? 'Vendedor · ' + esc(primeiro(p.vendedor)) : '', dt.length >= 16 ? 'Feito às ' + esc(dt.slice(11, 16)) : '', p.pag ? 'Pagamento · ' + esc(p.pag) : ''].filter(Boolean).join('<br>');
     h += '<div class="cart"><div class="cab" style="color:' + ke + ';font-size:' + (18 * L) + 'px">Pedido ' + esc(p.num) + ' · ' + esc(p.cliente) + '</div>' +
       (li ? '<div class="li">' + li + '</div>' : '') +
-      '<div class="its" style="font-size:' + (19 * L) + 'px">' + (p.itens || []).map(function (i) { return esc(i.q + ' ' + String(i.u || '').toLowerCase() + '  ' + i.n) + (i.l ? '<span style="color:#6B7280;font-weight:600">  ·  ' + esc(i.l) + '</span>' : ''); }).join('<br>') + '</div>' +
+      '<div class="its" style="font-size:' + (19 * L) + 'px">' + (p.itens || []).map(function (i) { return esc(i.q + ' ' + String(i.u || '').toLowerCase() + '  ' + i.n) ; }).join('<br>') + '</div>' +
+      ((p.patios || []).length ? '<div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:8px 10px;margin-top:12px;color:#1E3A8A;font-size:' + (15 * L) + 'px"><b style="color:#1E40AF;font-size:13px;display:block">Carregamento nos demais pátios · NÃO é você:</b>' +
+        p.patios.map(function (i) { return esc(i.q + ' ' + String(i.u || '').toLowerCase() + '  ' + i.n + '  ·  ' + (i.l || '')); }).join('<br>') + '</div>' : '') +
       ((p.outros || []).length ? '<div class="tb">Também no pedido (não é do pátio):</div><div class="ou" style="font-size:' + (14 * L) + 'px">' +
         p.outros.map(function (i) { return esc(i.q + ' ' + String(i.u || '').toLowerCase() + '  ' + i.n) + (i.l ? '  ·  ' + esc(i.l) : ''); }).join('<br>') + '</div>' : '') +
       (p.obs ? '<div class="ob">' + esc(p.obs) + '</div>' : '') + ocsDe(p).map(ocHtml).join('') +
