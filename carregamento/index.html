@@ -205,8 +205,8 @@ function desenhar() {
   if (S.aba === 'cel') telaCel(); else if (S.aba === 'lista') telaLista(); else if (S.aba === 'regras') telaRegras(); else telaVisual();
 }
 var EXEMPLO = { exemplo: true, num: '000000', cliente: 'CLIENTE DE EXEMPLO', vendedor: 'VICTOR', data: '', pag: 'PIX',
-  obs: 'Cliente está no carro na porta', itens: [{ q: '10', u: 'SC', n: 'AREIA MÉDIA (ENSACADA 25KG)' }, { q: '500', u: 'UN', n: 'TIJOLO 8 FUROS' }, { q: '20', u: 'PC', n: 'TELHA FIBROCIMENTO 5MM 2,44X1,10M' }],
-  outros: [{ q: '5', u: 'SC', n: 'CIMENTO CP II 50 KG', l: 'Barracão' }, { q: '2', u: 'UN', n: 'CARRINHO DE MÃO', l: 'Loja' }, { q: '1', u: 'GL', n: 'TINTA ACRÍLICA 18L BRANCO', l: 'Loja' }] };
+  obs: 'Cliente está no carro na porta', itens: [{ q: '10', u: 'SC', n: 'AREIA MÉDIA (ENSACADA 25KG)', l: 'Fazendinha' }, { q: '500', u: 'UN', n: 'TIJOLO 8 FUROS', l: 'Fazendinha' }, { q: '5', u: 'SC', n: 'CIMENTO CP II 50 KG', l: 'Barracão' }, { q: '20', u: 'PC', n: 'TELHA FIBROCIMENTO 5MM 2,44X1,10M' }],
+  outros: [{ q: '2', u: 'UN', n: 'CARRINHO DE MÃO', l: 'Loja' }, { q: '1', u: 'GL', n: 'TINTA ACRÍLICA 18L BRANCO', l: 'Loja' }] };
 function hojeDt() {
   var s = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' }).split(', ');
   return esc(s[0].charAt(0).toUpperCase() + s[0].slice(1)) + (s[1] ? '<br>' + esc(s[1]) : '');
@@ -273,8 +273,8 @@ function listaCel() {
     var dt = String(p.data || ''), li = [p.vendedor ? 'Vendedor · ' + esc(primeiro(p.vendedor)) : '', dt.length >= 16 ? 'Feito às ' + esc(dt.slice(11, 16)) : '', p.pag ? 'Pagamento · ' + esc(p.pag) : ''].filter(Boolean).join('<br>');
     h += '<div class="cart"><div class="cab" style="color:' + ke + ';font-size:' + (18 * L) + 'px">Pedido ' + esc(p.num) + ' · ' + esc(p.cliente) + '</div>' +
       (li ? '<div class="li">' + li + '</div>' : '') +
-      '<div class="its" style="font-size:' + (19 * L) + 'px">' + (p.itens || []).map(function (i) { return esc(i.q + ' ' + String(i.u || '').toLowerCase() + '  ' + i.n); }).join('<br>') + '</div>' +
-      ((p.outros || []).length ? '<div class="tb">Também no pedido (não é da frente):</div><div class="ou" style="font-size:' + (14 * L) + 'px">' +
+      '<div class="its" style="font-size:' + (19 * L) + 'px">' + (p.itens || []).map(function (i) { return esc(i.q + ' ' + String(i.u || '').toLowerCase() + '  ' + i.n) + (i.l ? '<span style="color:#6B7280;font-weight:600">  ·  ' + esc(i.l) + '</span>' : ''); }).join('<br>') + '</div>' +
+      ((p.outros || []).length ? '<div class="tb">Também no pedido (não é do pátio):</div><div class="ou" style="font-size:' + (14 * L) + 'px">' +
         p.outros.map(function (i) { return esc(i.q + ' ' + String(i.u || '').toLowerCase() + '  ' + i.n) + (i.l ? '  ·  ' + esc(i.l) : ''); }).join('<br>') + '</div>' : '') +
       (p.obs ? '<div class="ob">' + esc(p.obs) + '</div>' : '') + ocsDe(p).map(ocHtml).join('') +
       (env ? '' : '<button class="occb" onclick="abrirOc(\'' + esc(p.num) + '\')">⚠  Abrir ocorrência</button>') +
@@ -318,7 +318,7 @@ function telaCel() {
 function itensHtml(its) { return '<ul>' + (its || []).map(function (i) { return '<li>' + esc(i.q) + ' ' + esc(i.u) + ' · ' + esc(i.n) + '</li>'; }).join('') + '</ul>'; }
 function outrosHtml(os) {
   if (!os || !os.length) return '';
-  return '<div class="outros"><b>Também no pedido (não é da frente)</b>' + os.map(function (i) {
+  return '<div class="outros"><b>Também no pedido (não é do pátio)</b>' + os.map(function (i) {
     return '<div>' + esc(i.q) + ' ' + esc(i.u) + ' · ' + esc(i.n) + (i.l ? ' <span>· ' + esc(i.l) + '</span>' : '') + '</div>'; }).join('') + '</div>';
 }
 function telaLista() {
@@ -424,7 +424,7 @@ function vSet(k, v, semRedesenho) { S.vis[k] = v; if (semRedesenho) previa(); el
 function escura(c) { var n = parseInt(c.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; return 'rgb(' + [r, g, b].map(function (x) { return Math.round(x * .75); }).join(',') + ')'; }
 function previa() {
   var V = S.vis, L = V.letra, k = V.cor, ke = escura(k);
-  var p = S.peds[0] || { num: '515802', cliente: 'JOSÉ DA SILVA', vendedor: 'Victor', data: '2026-12-18 14:09', itens: [{ q: '20', u: 'SC', n: 'AREIA MÉDIA ENSACADA' }, { q: '500', u: 'UN', n: 'TIJOLO 8 FUROS' }],
+  var p = S.peds[0] || { num: '515802', cliente: 'JOSÉ DA SILVA', vendedor: 'Victor', data: '2026-12-18 14:09', itens: [{ q: '20', u: 'SC', n: 'AREIA MÉDIA ENSACADA' }, { q: '500', u: 'UN', n: 'TIJOLO 8 FUROS', l: 'Fazendinha' }, { q: '5', u: 'SC', n: 'CIMENTO CP II 50 KG', l: 'Barracão' }],
     outros: [{ q: '1', u: 'SC', n: 'CIMENTO CAUE CP II 50 KG', l: 'Barracão' }] };
   var outs = (p.outros || []).map(function (i) { return esc(i.q + ' ' + i.u + ' · ' + i.n) + (i.l ? ' <span style="color:#9CA3AF">· ' + esc(i.l) + '</span>' : ''); }).join('<br>');
   var its = (p.itens || []).map(function (i) { return esc(i.q + ' ' + i.u + ' · ' + i.n); }).join('<br>');
