@@ -241,6 +241,31 @@ function gravarOc(num, exemplo) {
     if (!r.ok) throw new Error(); (S.ocEnv[num] = S.ocEnv[num] || []).push(o); listaCel(); toast('Ocorrência registrada. A loja já fica sabendo.');
   }).catch(function () { toast('Sem internet: não gravou.'); });
 }
+// Luiz, 21/12: carregamento PARCIAL concluido - quanto carregou de cada item; o que faltou vira ocorrencia
+function abrirParcial(num, exemplo) {
+  var p = (S._pedsCel || []).filter(function (x) { return String(x.num) === String(num); })[0]; if (!p) return;
+  $('ocf').innerHTML = '<div class="ocx"><div style="font-weight:800;font-size:18px">Carregamento parcial · pedido ' + esc(p.num) + '</div><div class="sub" style="margin:4px 0 0">Quanto foi carregado de cada item:</div>' +
+    (p.itens || []).map(function (i, k) { return '<label class="lbl" style="font-weight:600;color:#6B7280">' + esc(i.q + ' ' + String(i.u || '').toLowerCase() + '  ' + i.n) + '</label><input class="campo" id="pq' + k + '" inputmode="decimal" value="' + esc(i.q) + '">'; }).join('') +
+    '<input id="pob" class="campo" style="margin-top:10px" placeholder="Por quê? (ex.: cliente volta amanhã)">' +
+    '<div style="display:flex;gap:8px;margin-top:12px"><button class="bt c" style="flex:1" onclick="$(\'ocf\').innerHTML=\'\'">Voltar</button>' +
+    '<button class="bt" style="flex:1" onclick="gravarParcial(\'' + esc(p.num) + '\',' + exemplo + ')">Concluir parcial</button></div></div>';
+}
+function gravarParcial(num, exemplo) {
+  var p = (S._pedsCel || []).filter(function (x) { return String(x.num) === String(num); })[0]; if (!p) return;
+  var faltas = [];
+  (p.itens || []).forEach(function (i, k) {
+    var q = parseFloat(String(i.q).replace(',', '.')) || 0, c = parseFloat(String($('pq' + k).value).replace(',', '.')) || 0;
+    if (c < q) faltas.push('faltou ' + String(Math.round((q - c) * 100) / 100).replace('.', ',') + ' ' + String(i.u || '').toLowerCase() + ' ' + i.n);
+  });
+  if (!faltas.length) { toast('Tudo foi carregado: use "Carregamento concluído".'); return; }
+  var ob = $('pob').value.trim(); $('ocf').innerHTML = '';
+  if (exemplo) { S.exemplo = false; telaCel(); toast('Exemplo concluído PARCIAL (não gravou nada): ' + faltas.join('; ')); return; }
+  S.enviados['carr' + num] = Date.now();
+  post({ acao: 'sep_ocorrencia', t: S.t, pedido: 'C' + num, local: 'Loja', tipo: 'Carregamento parcial', item: faltas.join('; '), descricao: ob }).then(function (r) {
+    if (!r.ok) throw new Error(); return post({ acao: 'sep_feito', t: S.t, pedidos: ['C' + num] });
+  }).then(function (r) { if (!r.ok) throw new Error(); toast('Pedido ' + num + ' concluído PARCIAL.'); listaCel(); setTimeout(atualizar, 6000); })
+    .catch(function () { delete S.enviados['carr' + num]; toast('Sem internet: não foi.'); listaCel(); });
+}
 function histCel(q) {
   var hs = (S.cfg.hist || []).filter(function (x) { return x.feito || x.tirado; });
   if (q) hs = hs.filter(function (x) { return String(x.n).indexOf(q) >= 0 || String(x.cli || '').toLowerCase().indexOf(q) >= 0; });
@@ -254,7 +279,7 @@ function histCel(q) {
     }
     var ocs = ocsDe(x);
     h += '<div class="cart" style="border-color:' + (ocs.length ? '#FCA5A5' : '#E5E7EB') + ';border-width:1px"><div class="cab">Pedido ' + esc(x.n) + ' · ' + esc(x.cli) + '</div>' +
-      '<div class="li" style="color:' + (x.tirado ? '#6B7280' : '#15803D') + ';font-weight:700">Entrou às ' + esc(x.h) + ' · ' + (x.tirado ? 'Tirado da lista às ' + esc(x.feito) : '✔ Carregado às ' + esc(x.feito) + (x.por ? ' · ' + esc(primeiro(x.por)) : '')) + '</div>' +
+      '<div class="li" style="color:' + (x.tirado ? '#6B7280' : '#15803D') + ';font-weight:700">Entrou às ' + esc(x.h) + ' · ' + (x.tirado ? 'Tirado da lista às ' + esc(x.feito) : (x.parcial ? '◐ Carregado PARCIAL às ' : '✔ Carregado às ') + esc(x.feito) + (x.por ? ' · ' + esc(primeiro(x.por)) : '')) + '</div>' +
       (x.it ? '<div class="ou" style="margin-top:6px">' + x.it.split('; ').map(esc).join('<br>') + '</div>' : '') + ocs.map(ocHtml).join('') + '</div>';
   });
   return h;
@@ -277,9 +302,10 @@ function listaCel() {
       ((p.outros || []).length ? '<div class="tb">Também no pedido (não é do pátio):</div><div class="ou" style="font-size:' + (14 * L) + 'px">' +
         p.outros.map(function (i) { return esc(i.q + ' ' + String(i.u || '').toLowerCase() + '  ' + i.n) + (i.l ? '  ·  ' + esc(i.l) : ''); }).join('<br>') + '</div>' : '') +
       (p.obs ? '<div class="ob">' + esc(p.obs) + '</div>' : '') + ocsDe(p).map(ocHtml).join('') +
-      (env ? '' : '<button class="occb" onclick="abrirOc(\'' + esc(p.num) + '\')">⚠  Abrir ocorrência</button>') +
-      (p.exemplo ? '<button class="ok" onclick="S.exemplo=false;telaCel();toast(\'Exemplo finalizado (não gravou nada).\')">Finalizar carregamento</button>' :
-        env ? '<div class="pend">Enviado… atualizando</div>' : '<button class="ok" onclick="carregado(\'' + esc(p.num) + '\')">Finalizar carregamento</button>') + '</div>';
+      (p.exemplo ? '<button class="ok" onclick="S.exemplo=false;telaCel();toast(\'Exemplo concluído (não gravou nada).\')">✔  Carregamento concluído</button>' :
+        env ? '<div class="pend">Enviado… atualizando</div>' : '<button class="ok" onclick="carregado(\'' + esc(p.num) + '\')">✔  Carregamento concluído</button>') +
+      (env ? '' : '<button class="ok" style="background:#B45309;font-size:16px" onclick="abrirParcial(\'' + esc(p.num) + '\',' + (p.exemplo ? 'true' : 'false') + ')">◐  Carregamento parcial concluído</button>') +
+      (env ? '' : '<button class="occb" onclick="abrirOc(\'' + esc(p.num) + '\')">⚠  Abrir ocorrência</button>') + '</div>';
   });
   var el = $('lcel'); if (el) el.innerHTML = h;
 }
@@ -340,7 +366,7 @@ function telaLista() {
   h += '<div class="cx"><h2>Últimos 7 dias</h2><p class="sub">Tudo o que passou pelo Carregamento' + (S.cfg.desde ? ' (contando desde ' + esc(S.cfg.desde.slice(8, 10) + '/' + S.cfg.desde.slice(5, 7) + ' ' + S.cfg.desde.slice(11, 16)) + ')' : '') +
     '. <a href="#" onclick="zerar();return false" style="color:#B91C1C">Zerar e começar a contar agora</a></p><table><tr><th>Pedido</th><th>Cliente</th><th>Material</th><th>Entrou</th><th>Situação</th><th></th></tr>' +
     (S.cfg.hist || []).map(function (x) {
-      var sit = x.tirado ? '<span class="tag ti">Tirado ' + esc(x.feito) + '</span>' : x.feito ? '<span class="tag ok">Carregado ' + esc(x.feito) + (x.por ? ' · ' + esc(primeiro(x.por)) : '') + '</span>' : '<span class="tag pe">Na lista</span>';
+      var sit = x.tirado ? '<span class="tag ti">Tirado ' + esc(x.feito) + '</span>' : x.feito ? '<span class="tag ' + (x.parcial ? 'pe">Parcial ' : 'ok">Carregado ') + esc(x.feito) + (x.por ? ' · ' + esc(primeiro(x.por)) : '') + '</span>' : '<span class="tag pe">Na lista</span>';
       if (x.manual) sit += ' <span class="tag ma">posto à mão</span>';
       (x.oc || []).forEach(function (o) { sit += '<div class="tag ti" style="margin-top:4px">⚠ ' + esc(o.tipo) + (o.item ? ': ' + esc(o.item) : '') + (o.txt ? ' - ' + esc(o.txt) : '') + '</div>'; });
       var bt = (x.feito || x.tirado) ? (S.enviados['voltar' + x.n] ? '<span class="pend">Enviado…</span>' : '<button class="bt c" onclick="voltar(\'' + esc(x.n) + '\')">Voltar para a lista</button>') : '';
