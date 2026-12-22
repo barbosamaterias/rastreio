@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#CC0A1E">
+<title>Fazendinha · Comercial Barbosa</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../separacao/icone-180.png">
+<!-- App da FAZENDINHA (Luiz, 22/12/2026): o Thiago ve os romaneios que ja foram mandados aos motoristas e as retiradas,
+     so com o material da Fazendinha; marca "Carregamento concluido" ou abre ocorrencia. Dentro do app Android
+     (window.App) o celular toca quando chega coisa nova. ?teste = dados de exemplo (nada grava). -->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:Roboto,"Segoe UI",Arial,sans-serif;background:#fff;color:#1F2937}
+.topoV{background:#CC0A1E;color:#fff;padding:12px 12px 16px;text-align:center;position:relative}
+.topoV img{height:70px;max-width:80%;display:block;margin:26px auto 6px}
+.topoV .app{font-size:17px;letter-spacing:4px;font-weight:800}
+.pl{position:absolute;top:12px;background:rgba(255,255,255,.16);color:#fff;border-radius:20px;padding:8px 14px;font-size:13px;border:0;cursor:pointer}
+.cor{padding:18px;max-width:560px;margin:0 auto}
+.olaL{display:flex;justify-content:space-between;gap:10px}
+.ola{font-size:24px;font-weight:800;margin-top:6px}.sub{color:#6E7781;font-size:15px;margin-top:2px}
+.dt{text-align:right;color:#6E7781;font-size:14px;font-weight:600;padding-top:8px;white-space:nowrap}
+.abas{display:flex;gap:6px;margin-top:16px}
+.abas button{flex:1;border:1px solid #D1D5DB;border-radius:22px;padding:12px 4px;font-size:14px;background:#fff;font-weight:700;color:#374151;cursor:pointer}
+.abas button.on{background:#1F2937;border-color:#1F2937;color:#fff}
+.lbl{display:block;font-weight:700;font-size:15px;margin:16px 0 6px}
+.campo{display:block;width:100%;font-size:18px;padding:13px 14px;border-radius:12px;border:1px solid #D1D5DB;background:#F9FAFB;font-family:inherit}
+.ok{display:block;width:100%;margin-top:16px;background:#15803D;color:#fff;border:0;border-radius:14px;padding:17px;font-size:18px;font-weight:800;cursor:pointer}
+.ok:disabled{opacity:.5}
+.sec{display:block;width:100%;margin-top:10px;background:#fff;color:#B45309;border:2px solid #F59E0B;border-radius:14px;padding:13px;font-size:16px;font-weight:700;cursor:pointer}
+.sec.cz{color:#374151;border:1px solid #D1D5DB}
+.ct{border:1px solid #E5E7EB;border-radius:14px;padding:14px;margin-top:12px}
+.ct.cl{cursor:pointer}
+.ct b.t{font-size:18px;display:block}.li{color:#6E7781;font-size:14px;margin-top:3px}
+.falta{color:#B91C1C;font-weight:700;font-size:14px;margin-top:6px}.feito{color:#15803D;font-weight:700;font-size:14px;margin-top:4px}
+.it{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #EEF0F2;font-size:17px}.it:last-child{border:0}
+.it .q{font-weight:800;min-width:92px}.it small{display:block;color:#6E7781;font-size:13px}
+.rot{font-size:12px;color:#6E7781;letter-spacing:.6px;font-weight:700;text-transform:uppercase;margin:20px 2px 4px}
+.obs{background:#FEF3C7;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:14px}
+.oc{background:#FEE2E2;color:#991B1B;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:14px;font-weight:600}
+.mais{background:#DBEAFE;color:#1E40AF;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:14px;font-weight:700}
+.av{background:#FEF3C7;color:#92400E;border-radius:12px;padding:12px;margin-top:14px;font-weight:700;font-size:14px}
+.msg{margin-top:12px;font-weight:700;color:#B91C1C;font-size:15px}
+.vazio{color:#6E7781;text-align:center;padding:34px 0;font-size:16px}
+.fundo{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.fundo .cx{background:#fff;width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:20px 18px 26px;max-height:92vh;overflow:auto}
+.fundo h3{margin:0 0 4px;font-size:20px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1F2937;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:30;width:max-content;max-width:90%;text-align:center}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIMMUMgVPXfPpQd_RYVJ8ig-BKM8I3RWjIa5lWVI/exec';
+var TESTE = /[?&]teste/.test(location.search);
+var S = { t: localStorage.getItem('fz_t') || '', nome: localStorage.getItem('fz_nome') || '', d: null, aba: 'carga', ab: '', sem: false };
+try { S.d = JSON.parse(localStorage.getItem('fz_d') || 'null'); } catch (e) {}
+var NOMES = [];
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function toast(t) { document.querySelectorAll('.toast').forEach(function (x) { x.remove(); }); var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3500); }
+function nomeB(n) { return String(n || '').toLowerCase().replace(/(^|\s)\S/g, function (c) { return c.toUpperCase(); }); }
+function dois(n) { return ('0' + n).slice(-2); }
+function dia(d) { return d.getFullYear() + '-' + dois(d.getMonth() + 1) + '-' + dois(d.getDate()); }
+function quando(s) {
+  s = String(s || ''); if (s.length < 16) return s;
+  var h = s.slice(11, 16), dd = s.slice(0, 10);
+  return dd === dia(new Date()) ? 'hoje ' + h : dd === dia(new Date(Date.now() - 86400000)) ? 'ontem ' + h : dd.slice(8) + '/' + dd.slice(5, 7) + ' ' + h;
+}
+function un(u) { return ({ UN: 'un', M3: 'm³', PC: 'pç', PEC: 'pç', SC: 'sacos' })[String(u).toUpperCase()] || String(u || '').toLowerCase(); }
+function fetchT(url, op, ms) {
+  var ac = new AbortController(), tm = setTimeout(function () { ac.abort(); }, ms); op.signal = ac.signal;
+  return fetch(url, op).then(function (r) { clearTimeout(tm); return r.json(); }, function (e) { clearTimeout(tm); throw e; });
+}
+function get(q) { if (TESTE) return Promise.resolve(teste(q)); return fetchT(API + '?' + new URLSearchParams(q).toString(), {}, 30000); }
+function post(o) { if (TESTE) return Promise.resolve(teste(o)); return fetchT(API, { method: 'POST', body: JSON.stringify(o) }, 60000); }
+function hexBytes(h) { var a = new Uint8Array(h.length / 2); for (var i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
+function pbkdf2(senha, sal) {
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+    return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: hexBytes(sal), iterations: 200000, hash: 'SHA-256' }, k, 256);
+  }).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); });
+}
+
+// ------------------------------------------------------------------ dados de teste (?teste)
+var T = null;
+function teste(q) {
+  var h = dia(new Date());
+  if (!T) T = { ok: true, nome: 'Thiago', em: new Date().toISOString(), tipos: ['Faltou produto', 'Produto quebrado / avariado', 'Outros'], hist: [
+      { tipo: 'carga', num: '100', tit: 'MOTORISTA C', sub: 'Caminhonete', em: h + ' 07:25:00', por: 'Thiago', mat: '100 un Tijolo furado', ocorr: [] }], lista: [
+    { id: 'R1.1', ref: 'R1', tipo: 'carga', num: '101', tit: 'MOTORISTA A', sub: 'Basculante', em: h + ' 07:10', mais: false, ocorr: [],
+      total: [{ n: 'TELHA FIBROCIMENTO 2,13 X 1,10', u: 'PC', q: '14', ped: '' }, { n: 'AREIA GROSSA (METRO)', u: 'M3', q: '1,5', ped: '900001' }, { n: 'AREIA GROSSA (METRO)', u: 'M3', q: '1', ped: '900002' }],
+      peds: [{ n: '900001', cli: 'CLIENTE X', obs: 'Descarregar na garagem', itens: [{ c: '1', n: 'AREIA GROSSA (METRO)', q: '1,5', u: 'M3' }] },
+             { n: '900002', cli: 'CLIENTE Y', obs: '', itens: [{ c: '1', n: 'AREIA GROSSA (METRO)', q: '1', u: 'M3' }, { c: '2', n: 'TELHA FIBROCIMENTO 2,13 X 1,10', q: '14', u: 'PC' }] }] },
+    { id: 'P900003', ref: 'P900003', tipo: 'retirada', num: '900003', tit: 'CLIENTE Z', sub: 'Vendedor', em: h + ' 09:29', total: [], ocorr: [],
+      peds: [{ n: '900003', cli: 'CLIENTE Z', obs: '', itens: [{ c: '3', n: 'TABUA DE 30 CM', q: '6', u: 'UN' }] }] }] };
+  if (q.api === 'fz_nomes') return { ok: true, nomes: [{ nome: 'Luiz', sal: '00' }, { nome: 'Thiago', sal: '00' }] };
+  if (q.acao === 'fz_login') return { ok: true, t: 'teste', nome: q.nome };
+  if (q.api === 'fz_lista') return JSON.parse(JSON.stringify(T));
+  if (q.acao === 'fz_evento') {
+    var x = T.lista.filter(function (i) { return i.id === q.item; })[0];
+    if (q.tipo === 'feito') { T.lista = T.lista.filter(function (i) { return i !== x; }); T.hist.unshift({ tipo: x.tipo, num: x.num, tit: x.tit, sub: x.sub, em: h + ' 10:00:00', por: 'Thiago', mat: q.dados.mat, ocorr: x.ocorr }); }
+    else x.ocorr.push({ em: h + ' 10:00', tipo: q.dados.tipo, item: q.dados.item, txt: q.dados.txt });
+    return { ok: true };
+  }
+  return { ok: false };
+}
+
+// ------------------------------------------------------------------ entrar
+function topo() {
+  return '<div class="topoV">' + (S.t ? (S.ab ? '<button class="pl" style="left:12px" onclick="voltar()">‹ Voltar</button>' : '<button class="pl" style="left:12px" onclick="atualizar(true)">Atualizar</button>') +
+    '<button class="pl" style="right:12px" onclick="sairConta()">Sair</button>' : '') +
+    '<img src="../separacao/logo.png" alt="Comercial Barbosa"><div class="app">FAZENDINHA</div></div>';
+}
+function telaLogin(msg) {
+  $('app').innerHTML = topo() + '<div class="cor"><div class="ola">Entrar</div><div class="sub">Mesmo usuário e senha da Logística.</div>' +
+    '<label class="lbl" for="u">Usuário</label><select id="u" class="campo"><option value="">Carregando…</option></select>' +
+    '<label class="lbl" for="s">Senha</label><input id="s" class="campo" type="password" autocomplete="current-password">' +
+    '<button class="ok" id="be" onclick="entrar()">Entrar</button><div class="msg" id="msg">' + esc(msg || '') + '</div></div>';
+  $('s').addEventListener('keydown', function (e) { if (e.key === 'Enter') entrar(); });
+  get({ api: 'fz_nomes' }).then(function (r) {
+    NOMES = r.nomes || [];
+    var ult = localStorage.getItem('fz_ultimo') || '';
+    $('u').innerHTML = '<option value="">Escolha o seu nome</option>' + NOMES.map(function (m) { return '<option' + (m.nome === ult ? ' selected' : '') + '>' + esc(m.nome) + '</option>'; }).join('');
+  }).catch(function () { $('msg').textContent = 'Sem internet. Ligue os dados móveis e abra de novo.'; });
+}
+function entrar() {
+  var nome = $('u').value, s = $('s').value.replace(/\s+/g, ''), m = NOMES.filter(function (x) { return x.nome === nome; })[0], recado = '';
+  if (!m) { $('msg').textContent = 'Escolha o seu nome.'; return; }
+  if (!s) { $('msg').textContent = 'Digite a senha.'; return; }
+  $('be').disabled = true; $('msg').textContent = 'Conferindo…';
+  pbkdf2(s, m.sal).then(function (h) { return post({ acao: 'fz_login', nome: nome, h: h }); }).then(function (r) {
+    if (!r.ok) { recado = r.erro === 'senha' ? 'Senha errada (é a mesma da Logística).' : 'Usuário sem acesso à Fazendinha.'; throw 0; }
+    S.t = r.t; S.nome = r.nome;
+    localStorage.setItem('fz_t', r.t); localStorage.setItem('fz_nome', r.nome); localStorage.setItem('fz_ultimo', nome);
+    contarApp(); tela(); atualizar();
+  }).catch(function () { $('be').disabled = false; $('msg').textContent = recado || 'Sem internet. Ligue os dados móveis e tente de novo.'; });
+}
+function contarApp() { if (window.App && App.sessao) App.sessao(S.t || '', S.nome || ''); }       // o app Android liga/desliga o aviso
+function limpar() { ['fz_t', 'fz_nome', 'fz_d'].forEach(function (k) { localStorage.removeItem(k); }); S.t = ''; S.nome = ''; S.d = null; S.ab = ''; contarApp(); }
+function sairConta() { if (confirm('Sair? O celular para de avisar.')) { limpar(); telaLogin(); } }
+
+// ------------------------------------------------------------------ lista
+function lista(tipo) { return ((S.d || {}).lista || []).filter(function (x) { return x.tipo === tipo; }); }
+function atualizar(avisa) {
+  if (!S.t) return;
+  get({ api: 'fz_lista', t: S.t }).then(function (r) {
+    if (!r.ok) { if (r.erro === 'sessao') { limpar(); telaLogin('Entre de novo, por favor.'); } return; }
+    var antes = JSON.stringify([S.d, S.sem]);
+    S.d = r; S.sem = false; localStorage.setItem('fz_d', JSON.stringify(r));
+    if (S.ab && !item(S.ab)) { S.ab = ''; }
+    if (antes !== JSON.stringify([S.d, S.sem]) && !document.querySelector('.fundo')) tela();
+    if (avisa) toast('Atualizado');
+  }).catch(function () { if (!S.sem) { S.sem = true; if (!document.querySelector('.fundo')) tela(); } if (avisa) toast('Sem internet'); });
+}
+function item(id) { return ((S.d || {}).lista || []).filter(function (x) { return x.id === id; })[0]; }
+function ocs(l) { return (l || []).map(function (o) { return '<div class="oc">⚠ ' + esc(o.tipo) + ' · ' + esc(quando(o.em)) + ([o.item, o.txt].filter(Boolean).length ? '<br>' + esc([o.item, o.txt].filter(Boolean).join(' · ')) : '') + '</div>'; }).join(''); }
+function linha(i, sub) { return '<div class="it"><div class="q">' + esc(i.q) + ' ' + esc(un(i.u)) + '</div><div>' + esc(i.n) + (sub ? '<small>' + sub + '</small>' : '') + '</div></div>'; }
+function avisos() {
+  if (S.sem) return '<div class="av">Sem internet. A lista pode estar velha.</div>';
+  var em = (S.d || {}).em, min = em ? (Date.now() - new Date(em).getTime()) / 60000 : 0;
+  return min > 15 ? '<div class="av">A Logística não atualiza desde ' + esc(dois(new Date(em).getHours()) + ':' + dois(new Date(em).getMinutes())) + '. Confirme com a loja.</div>' : '';
+}
+function tela() {
+  if (!S.t) return telaLogin();
+  if (S.ab && item(S.ab)) return telaItem(item(S.ab));
+  var c = lista('carga'), p = lista('retirada'), hs = (S.d || {}).hist || [], dd = new Date(), h = '';
+  h = topo() + '<div class="cor"><div class="olaL"><div><div class="ola">Olá, ' + esc(nomeB(S.nome).split(' ')[0]) + '</div><div class="sub">Bora carregar!</div></div><div class="dt">' +
+    ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'][dd.getDay()] + '<br>' + dois(dd.getDate()) + '/' + dois(dd.getMonth() + 1) + '</div></div>' + avisos() +
+    '<div class="abas">' + [['carga', 'Romaneios (' + c.length + ')'], ['retirada', 'Retiradas (' + p.length + ')'], ['hist', 'Histórico']].map(function (a) {
+      return '<button class="' + (S.aba === a[0] ? 'on' : '') + '" onclick="S.aba=\'' + a[0] + '\';tela()">' + a[1] + '</button>'; }).join('') + '</div>';
+  if (S.aba === 'carga') h += c.map(function (x) {
+    return '<div class="ct cl" onclick="abrir(\'' + esc(x.id) + '\')"><b class="t">' + esc(nomeB(x.tit)) + '</b><div class="li">' + esc([x.sub, 'carga ' + x.num, 'saiu ' + quando(x.em)].filter(Boolean).join(' · ')) + '</div>' +
+      '<div class="li">' + x.peds.length + (x.peds.length > 1 ? ' pedidos' : ' pedido') + ' com material daqui</div>' + (x.mais ? '<div class="mais">Entrou mais material nesta carga</div>' : '') +
+      '<div class="falta">Falta carregar</div>' + (x.ocorr.length ? '<div class="oc">⚠ ' + x.ocorr.length + ' ocorrência(s)</div>' : '') + '</div>';
+  }).join('') || '<div class="vazio">Nenhum romaneio para carregar agora.</div>';
+  else if (S.aba === 'retirada') h += p.map(function (x) {
+    return '<div class="ct cl" onclick="abrir(\'' + esc(x.id) + '\')"><b class="t">' + esc(nomeB(x.tit)) + '</b><div class="li">' + esc(['Pedido ' + x.num, nomeB(x.sub), quando(x.em)].filter(Boolean).join(' · ')) + '</div>' +
+      x.peds[0].itens.map(function (i) { return linha(i); }).join('') + '<div class="falta">Falta carregar</div></div>';
+  }).join('') || '<div class="vazio">Nenhuma retirada agora.</div>';
+  else {
+    var ult = '';
+    h += hs.map(function (x) {
+      var dx = String(x.em).slice(0, 10), r = dx !== ult ? '<div class="rot">' + (dx === dia(new Date()) ? 'Hoje' : dx.slice(8) + '/' + dx.slice(5, 7)) + '</div>' : ''; ult = dx;
+      return r + '<div class="ct"><b class="t">' + esc(nomeB(x.tit)) + '</b><div class="li">' + esc((x.tipo === 'carga' ? 'Carga ' : 'Retirada · pedido ') + x.num + (x.sub ? ' · ' + (x.tipo === 'carga' ? x.sub : nomeB(x.sub)) : '')) + '</div>' +
+        '<div class="feito">✔ Carregado às ' + esc(String(x.em).slice(11, 16)) + ' · ' + esc(x.por) + '</div><div class="li">' + esc(x.mat).replace(/; /g, '<br>') + '</div>' + ocs(x.ocorr) + '</div>';
+    }).join('') || '<div class="vazio">Nada carregado nos últimos 7 dias.</div>';
+  }
+  $('app').innerHTML = h + '</div>';
+}
+function abrir(id) { S.ab = id; history.pushState({ ab: id }, ''); tela(); scrollTo(0, 0); }
+function voltar() { if (history.state && history.state.ab) history.back(); else { S.ab = ''; tela(); } }
+addEventListener('popstate', function () { var f = document.querySelector('.fundo'); if (f) f.remove(); S.ab = ''; if (S.t) tela(); });
+function telaItem(x) {
+  var carga = x.tipo === 'carga';
+  $('app').innerHTML = topo() + '<div class="cor"><div class="ola">' + esc(nomeB(x.tit)) + '</div><div class="sub">' +
+    esc((carga ? [x.sub, 'carga ' + x.num, 'saiu ' + quando(x.em)] : ['Retirada · pedido ' + x.num, nomeB(x.sub), quando(x.em)]).filter(Boolean).join(' · ')) + '</div>' + avisos() +
+    (x.mais ? '<div class="mais">Entrou mais material nesta carga. Aqui está só o que falta.</div>' : '') +
+    (carga ? '<div class="rot">Total para carregar</div><div class="ct" style="margin-top:0">' + x.total.map(function (i) { return linha(i, i.ped ? 'monte do pedido ' + esc(i.ped) : ''); }).join('') + '</div>' : '') +
+    '<div class="rot">' + (carga ? 'Por pedido' : 'Para carregar') + '</div>' + x.peds.map(function (p, k) {
+      return '<div class="ct"' + (k ? '' : ' style="margin-top:0"') + '><b class="t">Pedido ' + esc(p.n) + '</b><div class="li">' + esc(nomeB(p.cli)) + '</div>' + p.itens.map(function (i) { return linha(i); }).join('') + (p.obs ? '<div class="obs">' + esc(p.obs) + '</div>' : '') + '</div>';
+    }).join('') + ocs(x.ocorr) +
+    '<button class="ok" id="bf" onclick="concluir()">✔ Carregamento concluído</button><button class="sec" onclick="ocorrencia()">⚠ Abrir ocorrência</button></div>';
+}
+function numero(q) { return Number(String(q).replace(/\./g, '').replace(',', '.')) || 0; }
+function base(x) { return { num: x.num, tit: x.tit, sub: x.sub, peds: x.peds.map(function (p) { return p.n; }) }; }
+function concluir() {
+  var x = item(S.ab); if (!x || !confirm('Carregou tudo ' + (x.tipo === 'carga' ? 'da carga ' : 'do pedido ') + x.num + '?')) return;
+  var d = base(x); d.itens = [];
+  x.peds.forEach(function (p) { p.itens.forEach(function (i) { d.itens.push([p.n, i.c, numero(i.q)]); }); });
+  d.mat = (x.total.length ? x.total : x.peds[0].itens).map(function (i) { return i.q + ' ' + un(i.u) + ' ' + i.n; }).join('; ');
+  $('bf').disabled = true; $('bf').textContent = 'Gravando…';
+  post({ acao: 'fz_evento', t: S.t, tipo: 'feito', item: x.id, dados: d }).then(function (r) {
+    if (!r.ok) throw r;
+    S.d.lista = S.d.lista.filter(function (i) { return i.id !== x.id; }); localStorage.setItem('fz_d', JSON.stringify(S.d));
+    toast('Carregamento concluído'); voltar(); setTimeout(atualizar, 1500);
+  }).catch(function (r) {
+    if (r && r.erro === 'sessao') { limpar(); return telaLogin('Entre de novo, por favor.'); }
+    if ($('bf')) { $('bf').disabled = false; $('bf').textContent = '✔ Carregamento concluído'; } toast('Sem internet: não gravou. Tente de novo.');
+  });
+}
+function ocorrencia() {
+  var x = item(S.ab), f = document.createElement('div'), op = []; if (!x) return;
+  x.peds.forEach(function (p) { p.itens.forEach(function (i) { op.push([p.n, i.q + ' ' + un(i.u) + ' ' + i.n]); }); });
+  f.className = 'fundo';
+  f.innerHTML = '<div class="cx"><h3>Abrir ocorrência</h3><div class="sub">' + esc((x.tipo === 'carga' ? 'Carga ' : 'Pedido ') + x.num) + '</div>' +
+    '<label class="lbl" for="ot">O que aconteceu</label><select id="ot" class="campo">' + ((S.d.tipos || []).concat(S.d.tipos && S.d.tipos.length ? [] : ['Outros'])).map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select>' +
+    '<label class="lbl" for="oi">Material</label><select id="oi" class="campo"><option value="">' + (x.tipo === 'carga' ? 'A carga toda' : 'O pedido todo') + '</option>' + op.map(function (o, k) { return '<option value="' + k + '">' + esc((x.peds.length > 1 ? o[0] + ' · ' : '') + o[1]) + '</option>'; }).join('') + '</select>' +
+    '<label class="lbl" for="ox">Explique</label><textarea id="ox" class="campo" rows="3" placeholder="Faltaram 2 tábuas"></textarea>' +
+    '<button class="ok" id="og">Registrar</button><button class="sec cz" id="ov">Voltar</button></div>';
+  document.body.appendChild(f);
+  $('ov').onclick = function () { f.remove(); };
+  $('og').onclick = function () {
+    var d = base(x), k = $('oi').value; d.tipo = $('ot').value; d.txt = $('ox').value.trim();
+    d.item = k === '' ? '' : op[k][1]; d.ped = k === '' ? '' : op[k][0];
+    $('og').disabled = true; $('og').textContent = 'Gravando…';
+    post({ acao: 'fz_evento', t: S.t, tipo: 'ocorr', item: x.id, dados: d }).then(function (r) {
+      if (!r.ok) throw r;
+      f.remove(); if (!TESTE) x.ocorr.push({ em: dia(new Date()) + ' ' + dois(new Date().getHours()) + ':' + dois(new Date().getMinutes()), tipo: d.tipo, item: d.item, txt: d.txt });
+      tela(); toast('Ocorrência registrada. A loja já fica sabendo.'); if (TESTE) atualizar();
+    }).catch(function () { $('og').disabled = false; $('og').textContent = 'Registrar'; toast('Sem internet: não gravou. Tente de novo.'); });
+  };
+}
+if (S.t) contarApp();
+tela(); atualizar();
+setInterval(function () { if (!document.hidden) atualizar(); }, 20000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) atualizar(); });
+if ('serviceWorker' in navigator && !TESTE) navigator.serviceWorker.register('sw.js').catch(function () {});
+</script>
+</body>
+</html>
