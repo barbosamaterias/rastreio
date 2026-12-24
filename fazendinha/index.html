@@ -45,6 +45,11 @@ body{margin:0;font-family:Roboto,"Segoe UI",Arial,sans-serif;background:#fff;col
 .msg{margin-top:12px;font-weight:700;color:#B91C1C;font-size:15px}
 .ja{color:#15803D;font-size:14px;margin-top:3px}
 .semm{color:#B45309;font-weight:700;font-size:14px;margin-top:4px}
+.fi{display:flex;gap:8px;font-size:14px;margin-top:5px;line-height:1.35}.fi span{color:#6E7781;min-width:84px}.fi b{font-weight:600;flex:1}
+.car{background:#F0FDF4;border:1px solid #86EFAC;border-radius:12px;padding:8px 12px 4px;margin-top:12px}
+.car .rot{margin:0;color:#15803D}.car .it{font-size:18px;border-color:#D1FAE5}
+.out{margin-top:10px;font-size:14px;color:#4B5563}.out .o1{padding:5px 0}.out small{color:#6E7781}
+.out button{border:0;background:none;color:#1D4ED8;font-weight:700;font-size:15px;padding:10px 0;cursor:pointer;font-family:inherit}
 .vazio{color:#6E7781;text-align:center;padding:34px 0;font-size:16px}
 .fundo{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:20}
 .fundo .cx{background:#fff;width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:20px 18px 26px;max-height:92vh;overflow:auto}
@@ -95,10 +100,10 @@ function teste(q) {
       { tipo: 'carga', num: '100', tit: 'MOTORISTA C', sub: 'Caminhonete', em: h + ' 07:25:00', por: 'Thiago', mat: '100 un Tijolo furado', ocorr: [] }], lista: [
     { id: 'R1.1', ref: 'R1', tipo: 'carga', num: '101', tit: 'MOTORISTA A', sub: 'Basculante', bas: 1, em: h + ' 07:10', mais: false, ocorr: [],
       total: [{ n: 'TELHA FIBROCIMENTO 2,13 X 1,10', u: 'PC', q: '14', ped: '' }, { n: 'AREIA GROSSA (METRO)', u: 'M3', q: '1,5', ped: '900001' }, { n: 'AREIA GROSSA (METRO)', u: 'M3', q: '1', ped: '900002' }],
-      peds: [{ n: '900001', cli: 'CLIENTE X', obs: 'Descarregar na garagem', itens: [{ c: '1', n: 'AREIA GROSSA (METRO)', q: '1,5', u: 'M3' }] },
+      peds: [{ n: '900001', cli: 'CLIENTE X', obs: 'Descarregar na garagem', vend: 'VENDEDOR UM', pag: 'Receber: Dinheiro', end: 'RUA DE EXEMPLO, 10, CENTRO', out: [{ n: 'CIMENTO 50 KG', q: '10', u: 'SC', l: 'Barracão' }, { n: 'PREGO 17 X 21', q: '1', u: 'KG', l: 'Loja' }, { n: 'TUBO 100 MM', q: '2', u: 'BR', l: 'Barracão' }], itens: [{ c: '1', n: 'AREIA GROSSA (METRO)', q: '1,5', u: 'M3' }] },
              { n: '900002', cli: 'CLIENTE Y', obs: '', itens: [{ c: '1', n: 'AREIA GROSSA (METRO)', q: '1', u: 'M3' }, { c: '2', n: 'TELHA FIBROCIMENTO 2,13 X 1,10', q: '14', u: 'PC' }] }] },
     { id: 'P900003', ref: 'P900003', tipo: 'retirada', num: '900003', tit: 'CLIENTE Z', sub: 'Vendedor', em: h + ' 09:29', total: [], ocorr: [],
-      peds: [{ n: '900003', cli: 'CLIENTE Z', obs: '', itens: [{ c: '3', n: 'TABUA DE 30 CM', q: '6', u: 'UN' }] }] }] };
+      peds: [{ n: '900003', cli: 'CLIENTE Z', obs: '', vend: 'VENDEDOR DOIS', pag: 'Pix', end: '', out: [{ n: 'PARAFUSO TELHA', q: '35', u: 'UN', l: 'Loja' }], itens: [{ c: '3', n: 'TABUA DE 30 CM', q: '6', u: 'UN' }] }] }] };
   if (q.api === 'fz_nomes') return { ok: true, nomes: [{ nome: 'Luiz', sal: '00' }, { nome: 'Thiago', sal: '00' }] };
   if (q.acao === 'fz_login') return { ok: true, t: 'teste', nome: q.nome };
   if (q.api === 'fz_lista') return JSON.parse(JSON.stringify(T));
@@ -227,6 +232,24 @@ function tela() {
 function abrir(id) { S.ab = id; history.pushState({ ab: id }, ''); tela(); scrollTo(0, 0); }
 function voltar() { if (history.state && history.state.ab) history.back(); else { S.ab = ''; tela(); } }
 addEventListener('popstate', function () { var f = document.querySelector('.fundo'); if (f) f.remove(); S.ab = ''; if (S.t) tela(); });
+// Luiz, 24/12: em cada pedido - vendedor, pagamento, endereco e informacao; em destaque o que ele carrega; o resto do pedido
+// em uma linha so (toque para ver tudo)
+function ficha(p, retira) {
+  return [['Vendedor', nomeB(p.vend)], ['Pagamento', p.pag], [retira ? '' : 'Endereço', nomeB(p.end)]].map(function (a) {
+    return a[0] && a[1] ? '<div class="fi"><span>' + a[0] + '</span><b>' + esc(a[1]) + '</b></div>' : ''; }).join('') +
+    (p.obs ? '<div class="obs">' + esc(p.obs) + '</div>' : '');
+}
+function carregar(p) {
+  return '<div class="car"><div class="rot">Você carrega</div>' + p.itens.map(function (i) { return linha(i, i.ja ? 'já foram ' + esc(i.ja) + ' ' + esc(un(i.u)) : ''); }).join('') + '</div>' + outros(p);
+}
+var ABERTO = {};
+function outros(p) {
+  var l = p.out || [], ab = ABERTO[p.n]; if (!l.length) return '';
+  return '<div class="out"><b>Também no pedido:</b>' + (ab ? l : l.slice(0, 1)).map(function (i) {
+    return '<div class="o1">' + esc(i.q) + ' ' + esc(un(i.u)) + ' ' + esc(i.n) + (i.l ? ' <small>· ' + esc(i.l) + '</small>' : '') + '</div>'; }).join('') +
+    (l.length > 1 ? '<button data-n="' + esc(p.n) + '" onclick="abrirOutros(this)">' + (ab ? 'Mostrar menos ▴' : 'Ver mais ' + (l.length - 1) + (l.length > 2 ? ' produtos ▾' : ' produto ▾')) + '</button>' : '') + '</div>';
+}
+function abrirOutros(b) { var n = b.getAttribute('data-n'); ABERTO[n] = !ABERTO[n]; tela(); }
 function telaItem(x) {
   var carga = x.tipo === 'carga';
   if (x.bas) return telaBasculante(x);
@@ -235,7 +258,7 @@ function telaItem(x) {
     (x.mais ? '<div class="mais">Entrou mais material nesta carga. Aqui está só o que falta.</div>' : '') +
     (carga ? '<div class="rot">Total para carregar</div><div class="ct" style="margin-top:0">' + x.total.map(function (i) { return linha(i, i.ped ? 'monte do pedido ' + esc(i.ped) : ''); }).join('') + '</div>' : '') +
     '<div class="rot">' + (carga ? 'Por pedido' : 'Para carregar') + '</div>' + x.peds.map(function (p, k) {
-      return '<div class="ct"' + (k ? '' : ' style="margin-top:0"') + '><b class="t">Pedido ' + esc(p.n) + '</b><div class="li">' + esc(nomeB(p.cli)) + '</div>' + p.itens.map(function (i) { return linha(i); }).join('') + (p.obs ? '<div class="obs">' + esc(p.obs) + '</div>' : '') + '</div>';
+      return '<div class="ct"' + (k ? '' : ' style="margin-top:0"') + '><b class="t">Pedido ' + esc(p.n) + '</b><div class="li">' + esc(nomeB(p.cli)) + '</div>' + ficha(p, !carga) + carregar(p) + '</div>';
     }).join('') + ocs(x.ocorr) +
     '<button class="ok" id="bf" onclick="concluir()">✔ Carregamento concluído</button><button class="sec" onclick="ocorrencia()">⚠ Abrir ocorrência</button></div>';
 }
@@ -247,8 +270,7 @@ function telaBasculante(x) {
     '<div class="rot">' + (x.peds.length > 1 ? 'Faltam ' + x.peds.length + ' carregamentos' : 'Falta 1 carregamento') + '</div>' +
     x.peds.map(function (p, k) {
       return '<div class="ct"' + (k ? '' : ' style="margin-top:0"') + '><b class="t">Pedido ' + esc(p.n) + '</b><div class="li">' + esc(nomeB(p.cli)) + '</div>' +
-        p.itens.map(function (i) { return linha(i, i.ja ? 'já foram ' + esc(i.ja) + ' ' + esc(un(i.u)) : ''); }).join('') + (p.obs ? '<div class="obs">' + esc(p.obs) + '</div>' : '') +
-        '<button class="ok" data-p="' + esc(p.n) + '" onclick="concluirPedido(this)">✔ Carregado</button></div>';
+        ficha(p) + carregar(p) + '<button class="ok" data-p="' + esc(p.n) + '" onclick="concluirPedido(this)">✔ Carregado</button></div>';
     }).join('') +
     (ja.length ? '<div class="rot">Já carregado</div>' + ja.map(function (j) {
       return '<div class="ct"><div class="feito" style="margin-top:0">✔ ' + esc(quando(j.em)) + ' · ' + esc(j.por) + (j.ped ? ' · pedido ' + esc(j.ped) : '') + '</div><div class="li">' + esc(j.mat).replace(/; /g, '<br>') + '</div></div>'; }).join('') : '') +
