@@ -8,7 +8,7 @@
 <title>Fazendinha · Comercial Barbosa</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="../separacao/icone-180.png">
-<!-- App da FAZENDINHA (Luiz, 22/12/2026): o Thiago ve os romaneios que ja foram mandados aos motoristas e as retiradas,
+<!-- App da FAZENDINHA (Luiz, 22/12/2026): o Thiago ve os romaneios fechados (saiu ou nao) e as retiradas,
      so com o material da Fazendinha; marca "Carregamento concluido" ou abre ocorrencia. Dentro do app Android
      (window.App) o celular toca quando chega coisa nova. ?teste = dados de exemplo (nada grava). -->
 <style>
@@ -50,6 +50,7 @@ body{margin:0;font-family:Roboto,"Segoe UI",Arial,sans-serif;background:#fff;col
 .car .rot{margin:0;color:#15803D}.car .it{font-size:18px;border-color:#D1FAE5}
 .out{margin-top:10px;font-size:14px;color:#4B5563}.out .o1{padding:5px 0}.out small{color:#6E7781}
 .out button{border:0;background:none;color:#1D4ED8;font-weight:700;font-size:15px;padding:10px 0;cursor:pointer;font-family:inherit}
+.nsaiu{display:inline-block;background:#E0E7FF;color:#3730A3;border-radius:8px;padding:5px 10px;margin-top:8px;font-size:14px;font-weight:700}
 .vazio{color:#6E7781;text-align:center;padding:34px 0;font-size:16px}
 .fundo{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:20}
 .fundo .cx{background:#fff;width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:20px 18px 26px;max-height:92vh;overflow:auto}
@@ -61,13 +62,15 @@ body{margin:0;font-family:Roboto,"Segoe UI",Arial,sans-serif;background:#fff;col
 <div id="app"></div>
 <script>
 var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIMMUMgVPXfPpQd_RYVJ8ig-BKM8I3RWjIa5lWVI/exec';
-var VERSAO = '2026-12-24b';                                          // mudar a cada publicacao: o celular troca sozinho
+var VERSAO = '2026-12-24c';                                          // mudar a cada publicacao: o celular troca sozinho
 var TESTE = /[?&]teste/.test(location.search);
 var S = { t: localStorage.getItem('fz_t') || '', nome: localStorage.getItem('fz_nome') || '', d: null, aba: 'carga', ab: '', sem: false };
 try { S.d = JSON.parse(localStorage.getItem('fz_d') || 'null'); } catch (e) {}
 var NOMES = [];
 var PEND = [];                                                       // carregamentos mandados que a loja ainda nao devolveu na lista
 try { PEND = JSON.parse(localStorage.getItem('fz_pend') || '[]'); } catch (e) {}
+var MUD = {};                                                         // o que a Logistica mudou em cada romaneio (Luiz, 24/12)
+try { MUD = JSON.parse(localStorage.getItem('fz_mud') || '{}'); } catch (e) {}
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function toast(t) { document.querySelectorAll('.toast').forEach(function (x) { x.remove(); }); var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3500); }
@@ -149,7 +152,7 @@ function entrar() {
   }).catch(function () { $('be').disabled = false; $('msg').textContent = recado || 'Sem internet. Ligue os dados móveis e tente de novo.'; });
 }
 function contarApp() { if (window.App && App.sessao) App.sessao(S.t || '', S.nome || ''); }       // o app Android liga/desliga o aviso
-function limpar() { PEND = []; ['fz_t', 'fz_nome', 'fz_d', 'fz_pend'].forEach(function (k) { localStorage.removeItem(k); }); S.t = ''; S.nome = ''; S.d = null; S.ab = ''; contarApp(); }
+function limpar() { PEND = []; MUD = {}; ['fz_t', 'fz_nome', 'fz_d', 'fz_pend', 'fz_mud'].forEach(function (k) { localStorage.removeItem(k); }); S.t = ''; S.nome = ''; S.d = null; S.ab = ''; contarApp(); }
 function sairConta() { if (confirm('Sair? O celular para de avisar.')) { limpar(); telaLogin(); } }
 
 // ------------------------------------------------------------------ lista
@@ -187,14 +190,38 @@ function atualizar(avisa) {
   get({ api: 'fz_lista', t: S.t }).then(function (r) {
     if (!r.ok) { if (r.erro === 'sessao') { limpar(); telaLogin('Entre de novo, por favor.'); } return; }
     var antes = JSON.stringify([S.d, S.sem]);
+    var mudou = mudancas(S.d, r);
     S.d = r; S.sem = false; localStorage.setItem('fz_d', JSON.stringify(r));
     PEND = PEND.filter(function (p) { return Date.now() - p.ts < 86400000 && r.lista.some(function (x) { return x.ref === p.ref && (x.fe || []).indexOf(p.k) < 0; }); });
     localStorage.setItem('fz_pend', JSON.stringify(PEND));
     if (S.ab && !item(S.ab)) { S.ab = ''; }
     if (antes !== JSON.stringify([S.d, S.sem]) && !document.querySelector('.fundo')) tela();
-    if (avisa) toast('Atualizado');
+    if (mudou) toast(mudou); else if (avisa) toast('Atualizado');
   }).catch(function () { if (!S.sem) { S.sem = true; if (!document.querySelector('.fundo')) tela(); } if (avisa) toast('Sem internet'); });
 }
+// Luiz, 24/12: o Isaias mexe na carga fechada -> o romaneio muda sozinho e diz O QUE mudou
+function mudancas(a, b) {
+  var velho = {}, aviso = '', fica = {}, d = new Date(), h = dia(d) + ' ' + dois(d.getHours()) + ':' + dois(d.getMinutes());
+  ((a || {}).lista || []).forEach(function (x) { velho[x.id] = x; });
+  b.lista.forEach(function (x) {
+    if (MUD[x.id]) fica[x.id] = MUD[x.id];
+    var o = velho[x.id], t = []; if (!o || x.tipo !== 'carga') return;
+    var qt = function (p) { return p.itens.map(function (i) { return i.c + ':' + txt(numero(i.q) + numero(i.ja || '0')); }).sort().join('|'); };
+    var de = {}, para = {}; o.peds.forEach(function (p) { de[p.n] = p; }); x.peds.forEach(function (p) { para[p.n] = p; });
+    x.peds.forEach(function (p) { if (!de[p.n]) t.push('incluiu o pedido ' + p.n); else if (qt(p) !== qt(de[p.n])) t.push('mudou o material do pedido ' + p.n); });
+    // depois que saiu, pedido some porque foi entregue; marcado aqui some porque ja carregou
+    if (x.fech) o.peds.forEach(function (p) { if (!para[p.n] && !(x.ja || []).some(function (j) { return j.ped === p.n; })) t.push('tirou o pedido ' + p.n); });
+    if (o.tit !== x.tit) t.push('passou para ' + nomeB(x.tit)); else if (o.sub !== x.sub) t.push('mudou o caminhão');
+    if (!t.length) return;
+    fica[x.id] = (fica[x.id] || []).concat([{ em: h, t: t.join(', ') }]).slice(-4);
+    aviso = 'Carga ' + x.num + ': ' + t.join(', ');
+  });
+  MUD = fica; localStorage.setItem('fz_mud', JSON.stringify(MUD));
+  return aviso;
+}
+function mudou(x) { var l = MUD[x.id] || []; return l.length ? '<div class="mais">A Logística mudou esta carga:' + l.map(function (m) { return '<br>' + esc(quando(m.em)) + ' · ' + esc(m.t); }).join('') + '</div>' : ''; }
+function saida(x) { return x.fech ? 'fechada ' + quando(x.em) : 'saiu ' + quando(x.em); }
+function naoSaiu(x) { return x.fech ? '<div class="nsaiu">' + (x.para ? 'Para ' + esc(x.para.slice(8, 10) + '/' + x.para.slice(5, 7) + ' ' + x.para.slice(11)).trim() + ' · ainda não saiu' : 'Ainda não saiu') + '</div>' : ''; }
 function item(id) { return ((S.d || {}).lista || []).map(falta).filter(function (x) { return x && x.id === id; })[0]; }
 function ocs(l) { return (l || []).map(function (o) { return '<div class="oc">⚠ ' + esc(o.tipo) + ' · ' + esc(quando(o.em)) + ([o.item, o.txt].filter(Boolean).length ? '<br>' + esc([o.item, o.txt].filter(Boolean).join(' · ')) : '') + '</div>'; }).join(''); }
 function linha(i, sub) { return '<div class="it"><div class="q">' + esc(i.q) + ' ' + esc(un(i.u)) + '</div><div>' + esc(i.n) + (sub ? '<small>' + sub + '</small>' : '') + '</div></div>'; }
@@ -212,8 +239,8 @@ function tela() {
     '<div class="abas">' + [['carga', 'Romaneios (' + c.length + ')'], ['retirada', 'Retiradas (' + p.length + ')'], ['hist', 'Histórico']].map(function (a) {
       return '<button class="' + (S.aba === a[0] ? 'on' : '') + '" onclick="S.aba=\'' + a[0] + '\';tela()">' + a[1] + '</button>'; }).join('') + '</div>';
   if (S.aba === 'carga') h += c.map(function (x) {
-    return '<div class="ct cl" onclick="abrir(\'' + esc(x.id) + '\')"><b class="t">' + esc(nomeB(x.tit)) + '</b><div class="li">' + esc([x.sub, 'carga ' + x.num, 'saiu ' + quando(x.em)].filter(Boolean).join(' · ')) + '</div>' +
-      '<div class="li">' + x.peds.length + (x.peds.length > 1 ? ' pedidos' : ' pedido') + ' com material daqui</div>' + (x.mais ? '<div class="mais">Entrou mais material nesta carga</div>' : '') +
+    return '<div class="ct cl" onclick="abrir(\'' + esc(x.id) + '\')"><b class="t">' + esc(nomeB(x.tit)) + '</b><div class="li">' + esc([x.sub, 'carga ' + x.num, saida(x)].filter(Boolean).join(' · ')) + '</div>' +
+      '<div class="li">' + x.peds.length + (x.peds.length > 1 ? ' pedidos' : ' pedido') + ' com material daqui</div>' + naoSaiu(x) + mudou(x) + (x.mais ? '<div class="mais">Entrou mais material nesta carga</div>' : '') +
       ((x.ja || []).length ? '<div class="ja">✔ ' + x.ja.length + (x.ja.length > 1 ? ' carregamentos feitos' : ' carregamento feito') + '</div><div class="falta">Falta o resto</div>' : '<div class="falta">Falta carregar</div>') + (x.ocorr.length ? '<div class="oc">⚠ ' + x.ocorr.length + ' ocorrência(s)</div>' : '') + '</div>';
   }).join('') || '<div class="vazio">Nenhum romaneio para carregar agora.</div>';
   else if (S.aba === 'retirada') h += p.map(function (x) {
@@ -255,7 +282,7 @@ function telaItem(x) {
   var carga = x.tipo === 'carga';
   if (x.bas) return telaBasculante(x);
   $('app').innerHTML = topo() + '<div class="cor"><div class="ola">' + esc(nomeB(x.tit)) + '</div><div class="sub">' +
-    esc((carga ? [x.sub, 'carga ' + x.num, 'saiu ' + quando(x.em)] : ['Retirada · pedido ' + x.num, nomeB(x.sub), quando(x.em)]).filter(Boolean).join(' · ')) + '</div>' + avisos() +
+    esc((carga ? [x.sub, 'carga ' + x.num, saida(x)] : ['Retirada · pedido ' + x.num, nomeB(x.sub), quando(x.em)]).filter(Boolean).join(' · ')) + '</div>' + naoSaiu(x) + avisos() + mudou(x) +
     (x.mais ? '<div class="mais">Entrou mais material nesta carga. Aqui está só o que falta.</div>' : '') +
     (carga ? '<div class="rot">Total para carregar</div><div class="ct" style="margin-top:0">' + x.total.map(function (i) { return linha(i, i.ped ? 'monte do pedido ' + esc(i.ped) : ''); }).join('') + '</div>' : '') +
     '<div class="rot">' + (carga ? 'Por pedido' : 'Para carregar') + '</div>' + x.peds.map(function (p, k) {
@@ -267,7 +294,7 @@ function telaItem(x) {
 function telaBasculante(x) {
   var ja = x.ja || [];
   $('app').innerHTML = topo() + '<div class="cor"><div class="ola">' + esc(nomeB(x.tit)) + '</div><div class="sub">' +
-    esc([x.sub, 'carga ' + x.num, 'saiu ' + quando(x.em)].filter(Boolean).join(' · ')) + '</div>' + avisos() +
+    esc([x.sub, 'carga ' + x.num, saida(x)].filter(Boolean).join(' · ')) + '</div>' + naoSaiu(x) + avisos() + mudou(x) +
     '<div class="rot">' + (x.peds.length > 1 ? 'Faltam ' + x.peds.length + ' carregamentos' : 'Falta 1 carregamento') + '</div>' +
     x.peds.map(function (p, k) {
       return '<div class="ct"' + (k ? '' : ' style="margin-top:0"') + '><b class="t">Pedido ' + esc(p.n) + '</b><div class="li">' + esc(nomeB(p.cli)) + '</div>' +
