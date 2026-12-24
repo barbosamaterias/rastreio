@@ -50,6 +50,7 @@ body{margin:0;font-family:Roboto,"Segoe UI",Arial,sans-serif;background:#fff;col
 .car .rot{margin:0;color:#15803D}.car .it{font-size:18px;border-color:#D1FAE5}
 .out{margin-top:10px;font-size:14px;color:#4B5563}.out .o1{padding:5px 0}.out small{color:#6E7781}
 .out button{border:0;background:none;color:#1D4ED8;font-weight:700;font-size:15px;padding:10px 0;cursor:pointer;font-family:inherit}
+.vi{display:block;width:100%;margin-top:10px;background:#1D4ED8;color:#fff;border:0;border-radius:10px;padding:13px;font-size:16px;font-weight:800;cursor:pointer;font-family:inherit}
 .nsaiu{display:inline-block;background:#E0E7FF;color:#3730A3;border-radius:8px;padding:5px 10px;margin-top:8px;font-size:14px;font-weight:700}
 .vazio{color:#6E7781;text-align:center;padding:34px 0;font-size:16px}
 .fundo{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:20}
@@ -62,7 +63,7 @@ body{margin:0;font-family:Roboto,"Segoe UI",Arial,sans-serif;background:#fff;col
 <div id="app"></div>
 <script>
 var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIMMUMgVPXfPpQd_RYVJ8ig-BKM8I3RWjIa5lWVI/exec';
-var VERSAO = '2026-12-24c';                                          // mudar a cada publicacao: o celular troca sozinho
+var VERSAO = '2026-12-24d';                                          // mudar a cada publicacao: o celular troca sozinho
 var TESTE = /[?&]teste/.test(location.search);
 var S = { t: localStorage.getItem('fz_t') || '', nome: localStorage.getItem('fz_nome') || '', d: null, aba: 'carga', ab: '', sem: false };
 try { S.d = JSON.parse(localStorage.getItem('fz_d') || 'null'); } catch (e) {}
@@ -219,7 +220,9 @@ function mudancas(a, b) {
   MUD = fica; localStorage.setItem('fz_mud', JSON.stringify(MUD));
   return aviso;
 }
-function mudou(x) { var l = MUD[x.id] || []; return l.length ? '<div class="mais">A Logística mudou esta carga:' + l.map(function (m) { return '<br>' + esc(quando(m.em)) + ' · ' + esc(m.t); }).join('') + '</div>' : ''; }
+function mudou(x) { var l = MUD[x.id] || []; return l.length ? '<div class="mais">A Logística mudou esta carga:' + l.map(function (m) { return '<br>' + esc(quando(m.em)) + ' · ' + esc(m.t); }).join('') +
+  '<button class="vi" data-i="' + esc(x.id) + '" onclick="vi(event, this)">OK, entendi</button></div>' : ''; }
+function vi(e, b) { e.stopPropagation(); delete MUD[b.getAttribute('data-i')]; localStorage.setItem('fz_mud', JSON.stringify(MUD)); tela(); }     // Luiz, 24/12: deu OK, a faixa some
 function saida(x) { return x.fech ? 'fechada ' + quando(x.em) : 'saiu ' + quando(x.em); }
 function naoSaiu(x) { return x.fech ? '<div class="nsaiu">' + (x.para ? 'Para ' + esc(x.para.slice(8, 10) + '/' + x.para.slice(5, 7) + ' ' + x.para.slice(11)).trim() + ' · ainda não saiu' : 'Ainda não saiu') + '</div>' : ''; }
 function item(id) { return ((S.d || {}).lista || []).map(falta).filter(function (x) { return x && x.id === id; })[0]; }
