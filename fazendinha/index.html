@@ -61,6 +61,7 @@ body{margin:0;font-family:Roboto,"Segoe UI",Arial,sans-serif;background:#fff;col
 <div id="app"></div>
 <script>
 var API = 'https://script.google.com/macros/s/AKfycbyY17l0RZnNJd8pDmfqZPVbGU6tIMMUMgVPXfPpQd_RYVJ8ig-BKM8I3RWjIa5lWVI/exec';
+var VERSAO = '2026-12-24b';                                          // mudar a cada publicacao: o celular troca sozinho
 var TESTE = /[?&]teste/.test(location.search);
 var S = { t: localStorage.getItem('fz_t') || '', nome: localStorage.getItem('fz_nome') || '', d: null, aba: 'carga', ab: '', sem: false };
 try { S.d = JSON.parse(localStorage.getItem('fz_d') || 'null'); } catch (e) {}
@@ -335,10 +336,24 @@ function ocorrencia() {
     }).catch(function () { $('og').disabled = false; $('og').textContent = 'Registrar'; toast('Sem internet: não gravou. Tente de novo.'); });
   };
 }
+// Luiz, 24/12: publicou tela nova e o celular continuava na antiga (guardada ate 10 min) -> olha ao abrir, ao voltar para o
+// app e a cada 2 min; mudou = recarrega. Nao recarrega com ocorrencia aberta, gravando, nem na tela de senha preenchida.
+var OLHOU = 0;
+function olharVersao() {
+  if (Date.now() - OLHOU < 20000) return; OLHOU = Date.now();
+  fetch('index.html', { cache: 'reload' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+    var m = t.match(/var VERSAO = '([^']+)'/);
+    if (!m || m[1] === VERSAO || localStorage.getItem('fz_troca') === m[1] + '|' + Math.floor(Date.now() / 300000)) return;
+    if (document.querySelector('.fundo') || document.querySelector('.ok:disabled') || ($('s') && $('s').value)) { OLHOU = 0; return; }
+    localStorage.setItem('fz_troca', m[1] + '|' + Math.floor(Date.now() / 300000));      // no maximo uma vez a cada 5 min
+    location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]) + (TESTE ? '&teste' : ''));
+  }).catch(function () {});
+}
 if (S.t) contarApp();
-tela(); atualizar();
+tela(); atualizar(); olharVersao();
+setInterval(function () { if (!document.hidden) olharVersao(); }, 120000);
 setInterval(function () { if (!document.hidden) atualizar(); }, 20000);
-document.addEventListener('visibilitychange', function () { if (!document.hidden) atualizar(); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { atualizar(); olharVersao(); } });
 if ('serviceWorker' in navigator && !TESTE) navigator.serviceWorker.register('sw.js').catch(function () {});
 </script>
 </body>
