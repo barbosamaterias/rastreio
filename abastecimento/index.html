@@ -73,7 +73,7 @@ function primeiro(n) { n = String(n || '').trim().split(' ')[0].toLowerCase(); r
 function n0(v) { return Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 }); }
 function n2(v) { return Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
 function rs(v) { return 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-function num(s) { s = String(s == null ? '' : s).trim().replace(/[^\d,.]/g, ''); if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.'); return s ? Number(s) : 0; }
+function num(s) { s = String(s == null ? '' : s).trim().replace(/[^\d,.]/g, ''); if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); return s ? Number(s) : 0; }
 function dataBR(iso) { var d = iso ? new Date(iso) : new Date(); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
 function horaBR(iso) { var d = iso ? new Date(iso) : new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
 function hoje() { var d = new Date(), s = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'][d.getDay()]; return s + ', ' + dataBR(); }
@@ -170,8 +170,12 @@ function telaInicio() {
     '<div class="sub">Abasteceu? Registre aqui.</div></div><div class="dt">' + esc(hoje()) + '</div></div>' +
     (pend.length ? '<div class="pend">⚠ ' + pend.length + ' abastecimento(s) ainda não enviado(s) — sem internet. <button class="sec" onclick="reenviar()">Enviar agora</button></div>' : '') +
     '<button class="grande" onclick="novo()">⛽ Registrar abastecimento</button>' +
-    '<div class="rot">Últimos abastecimentos</div>' +
+    '<button class="grande" style="background:#1F2937;font-size:18px;padding:16px" onclick="novoReceb()">🛢 Recebimento de diesel<div style="font-size:13px;font-weight:600;opacity:.8;margin-top:3px">chegou óleo diesel na bomba</div></button>' +
+    '<div class="rot">Últimos abastecimentos e recebimentos</div>' +
     (meus.length ? meus.map(function (o, i) {
+      if (o.placa === 'RECEBIMENTO') return '<div class="tk" style="background:#F0FDF4;border-color:#BBF7D0"><div><b>🛢 Recebimento de diesel</b><div class="li">Dia ' +
+        esc(diaRec(o)) + (o.quem ? ' · por ' + esc(o.quem) : '') + '</div>' + (o.obs ? '<div class="li">' + esc(o.obs) + '</div>' : '') +
+        '</div><div class="lt" style="color:#15803D">+' + esc(n2(o.litros)) + ' L</div></div>';
       return '<div class="tk" onclick="verTicket(' + i + ')"><div><b>Ticket nº ' + esc(o.ticket) + '</b><div class="li">' + esc(dataBR(o.em)) + ' ' + esc(horaBR(o.em)) +
         ' · ' + esc(o.veiculo || o.placa) + '</div><div class="li">' + (o.motorista ? esc(primeiro(o.motorista)) + ' · ' : '') + 'KM ' + esc(n0(o.km)) +
         (o.bomba ? ' · ' + esc(o.bomba) : '') + (o.quem ? ' · por ' + esc(o.quem) : '') + '</div></div><div class="lt">' + esc(n2(o.litros)) + ' L</div></div>';
@@ -318,6 +322,63 @@ function reenviar() {
   p.reduce(function (pr, c) {
     return pr.then(function () { c.t = S.t; return post(c).then(function (r) { if (r.ok) { feitos++; localStorage.setItem('ab_pend', JSON.stringify(pendentes().filter(function (x) { return x.uid !== c.uid; }))); } }); });
   }, Promise.resolve()).then(function () { toast(feitos + ' enviado(s).'); irInicio(); }, function () { toast('Ainda sem internet.'); telaInicio(); });
+}
+
+// ------------------------------------------------------------------ RECEBIMENTO DE DIESEL (Luiz, 29/12)
+// "registro de bomba, quando chega o oleo diesel: marca so a data e quanto recebeu". Vai pelo mesmo ab_registrar com
+// placa RECEBIMENTO (dia no 'marcador'); a Logistica grava em lista propria (nao entra na media dos caminhoes).
+function isoHoje() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function diaRec(o) { var m = String(o.marcador || '').replace(/'/g, '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : dataBR(o.em); }
+function novoReceb() {
+  S.f = { uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), receb: true, dia: isoHoje(), litros: '', obs: '' };
+  S.tela = 'receb'; telaReceb();
+}
+function telaReceb(msg) {
+  var f = S.f;
+  $('app').innerHTML = topo(false) + '<div class="cor"><div class="ola" style="font-size:21px">🛢 Recebimento de diesel</div>' +
+    '<div class="sub">Chegou óleo diesel? Marque o dia e quantos litros descarregou na bomba.</div>' +
+    '<label class="lbl">Dia que chegou</label><input id="r_dia" class="campo" type="date" max="' + isoHoje() + '" value="' + esc(f.dia) + '">' +
+    '<label class="lbl">Litros recebidos</label><input id="r_litros" class="campo" inputmode="decimal" value="' + esc(f.litros) + '" placeholder="Ex.: 5000">' +
+    '<label class="lbl">Observação <small>(se tiver)</small></label><input id="r_obs" class="campo" value="' + esc(f.obs) + '">' +
+    '<button class="ok" onclick="revisarReceb()">✔ Registrar recebimento</button><button class="sec" onclick="irInicio()">‹ Voltar</button>' +
+    '<div class="msg" id="msg">' + esc(msg || '') + '</div></div>';
+  window.scrollTo(0, 0);
+}
+function revisarReceb() {
+  var f = S.f; f.dia = $('r_dia').value; f.litros = $('r_litros').value; f.obs = $('r_obs').value;
+  var lt = num(f.litros);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.dia)) return telaReceb('Escolha o dia que chegou o diesel.');
+  if (f.dia > isoHoje()) return telaReceb('O dia não pode ser depois de hoje.');
+  if (!(lt > 0)) return telaReceb('Digite quantos litros recebeu.');
+  if (lt > 20000 && !confirm(n2(lt) + ' litros? Está certo?')) return;
+  var dbr_ = f.dia.slice(8, 10) + '/' + f.dia.slice(5, 7) + '/' + f.dia.slice(0, 4);
+  var div = document.createElement('div'); div.className = 'fundo'; div.id = 'conf';
+  div.innerHTML = '<div class="cx"><h3>Confere?</h3><div class="sub">Depois de registrar, só a logística corrige.</div><div class="res">' +
+    '<div><span>Dia</span><b>' + esc(dbr_) + '</b></div><div><span>Litros recebidos</span><b>' + esc(n2(lt)) + ' L</b></div>' +
+    (f.obs ? '<div><span>Observação</span><b>' + esc(f.obs) + '</b></div>' : '') + '</div>' +
+    '<button class="ok" id="bf" onclick="finalizarReceb()">✔ Recebimento conferido</button><button class="sec" onclick="$(\'conf\').remove()">Corrigir</button><div class="msg" id="msgc"></div></div>';
+  document.body.appendChild(div);
+}
+function finalizarReceb() {
+  var f = S.f, c = { acao: 'ab_registrar', t: S.t, uid: f.uid, placa: 'RECEBIMENTO', motorista: '', veiculo: 'Recebimento de diesel',
+    km: '1', bomba: 'Recebimento de diesel', marcador: f.dia, litros: String(num(f.litros)), valor: '', obs: String(f.obs || '').trim(), fotos: [] };
+  $('bf').disabled = true; $('msgc').style.color = '#6E7781'; $('msgc').textContent = 'Enviando…';
+  post(c).then(function (r) {
+    if (!r.ok) throw new Error(r.erro === 'sessao' ? 'Entre de novo no app (sessão vencida).' : 'Não gravou (' + (r.erro || 'erro') + '). Tente de novo.');
+    S.d = S.d || {}; S.d.meus = [{ placa: 'RECEBIMENTO', em: r.em, marcador: f.dia, litros: Number(c.litros), obs: c.obs, quem: S.nome, ticket: r.ticket }].concat(S.d.meus || []);
+    if ($('conf')) $('conf').remove();
+    toast('✔ Recebimento de ' + n2(c.litros) + ' L registrado.');
+    S.tela = 'inicio'; telaInicio();
+  }).catch(function (e) {
+    if (!$('conf')) return;
+    $('bf').disabled = false; $('msgc').style.color = '#B91C1C';
+    var semNet = !e || !e.message || e.message.indexOf('Failed') >= 0 || e.name === 'AbortError' || e.name === 'TypeError';
+    if (semNet) {
+      var p = pendentes().filter(function (x) { return x.uid !== c.uid; }); p.push(c);
+      try { localStorage.setItem('ab_pend', JSON.stringify(p)); $('msgc').textContent = 'Sem internet. Ficou guardado no celular: toque de novo quando tiver sinal (não duplica).'; }
+      catch (e2) { $('msgc').textContent = 'Sem internet. Tente de novo quando tiver sinal.'; }
+    } else $('msgc').textContent = e.message;
+  });
 }
 
 // ------------------------------------------------------------------ TICKET (imagem para o WhatsApp)
